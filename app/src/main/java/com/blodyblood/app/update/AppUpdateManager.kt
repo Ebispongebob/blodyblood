@@ -14,8 +14,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
-import org.json.JSONException
-import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -61,24 +59,21 @@ class AppUpdateManager @Inject constructor(
             val connection = (URL(LATEST_RELEASE_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = API_READ_TIMEOUT_MS
-                instanceFollowRedirects = true
-                setRequestProperty("Accept", GITHUB_ACCEPT_HEADER)
+                readTimeout = CHECK_READ_TIMEOUT_MS
+                instanceFollowRedirects = false
                 setRequestProperty("User-Agent", USER_AGENT)
             }
             activeConnection.set(connection)
             currentCoroutineContext().ensureActive()
 
             val responseCode = connection.responseCode
-            if (responseCode !in 200..299) {
+            if (responseCode !in REDIRECT_CODES) {
                 return@withContext UpdateCheckResult.Error(GENERIC_CHECK_ERROR)
             }
 
-            val bodyText = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            currentCoroutineContext().ensureActive()
-
-            val root = JSONObject(bodyText)
-            val tagName = root.optString("tag_name").trim()
+            val location = connection.getHeaderField("Location").orEmpty()
+            val tagName = extractReleaseTagFromLocation(location)
+                ?: return@withContext UpdateCheckResult.Error(GENERIC_CHECK_ERROR)
             val latestVersion = AppVersionParser.parse(tagName)
                 ?: return@withContext UpdateCheckResult.Error(GENERIC_CHECK_ERROR)
 
@@ -86,8 +81,12 @@ class AppUpdateManager @Inject constructor(
                 return@withContext UpdateCheckResult.UpToDate(currentVersion = currentVersionName)
             }
 
-            val release = parseReleaseFromJson(root, tagName, latestVersion)
-                ?: return@withContext UpdateCheckResult.Error(GENERIC_CHECK_ERROR)
+            val normalizedVersion = latestVersion.normalized
+            val release = ReleaseInfo(
+                versionName = normalizedVersion,
+                tagName = tagName,
+                downloadUrl = buildReleaseApkDownloadUrl(tagName, normalizedVersion),
+            )
 
             UpdateCheckResult.UpdateAvailable(
                 currentVersion = currentVersionName,
@@ -97,8 +96,6 @@ class AppUpdateManager @Inject constructor(
             throw e
         } catch (_: IOException) {
             UpdateCheckResult.Error(NETWORK_CHECK_ERROR)
-        } catch (_: JSONException) {
-            UpdateCheckResult.Error(GENERIC_CHECK_ERROR)
         } catch (_: Exception) {
             UpdateCheckResult.Error(GENERIC_CHECK_ERROR)
         } finally {
@@ -284,41 +281,14 @@ class AppUpdateManager @Inject constructor(
         }
     }
 
-    private fun parseReleaseFromJson(
-        root: JSONObject,
-        tagName: String,
-        parsedVersion: AppVersion,
-    ): ReleaseInfo? {
-        val releaseNotes = root.optString("body").trim()
-        val assets = root.optJSONArray("assets") ?: return null
-        for (index in 0 until assets.length()) {
-            val asset = assets.optJSONObject(index) ?: continue
-            val name = asset.optString("name").trim()
-            if (!name.endsWith(".apk", ignoreCase = true)) continue
-            val downloadUrl = asset.optString("browser_download_url").trim()
-            if (!downloadUrl.startsWith("https://") && !downloadUrl.startsWith("http://")) continue
-            val size = asset.optLong("size", -1L)
-            return ReleaseInfo(
-                versionName = parsedVersion.normalized,
-                tagName = tagName,
-                apkName = name,
-                downloadUrl = downloadUrl,
-                assetSizeBytes = size,
-                releaseNotes = releaseNotes,
-            )
-        }
-        return null
-    }
-
     companion object {
         private const val LATEST_RELEASE_URL =
-            "https://api.github.com/repos/Ebispongebob/blodyblood/releases/latest"
-        private const val GITHUB_ACCEPT_HEADER = "application/vnd.github+json"
+            "https://github.com/Ebispongebob/blodyblood/releases/latest"
         private const val USER_AGENT = "BlodyBlood-Android"
         private const val UPDATES_SUBDIR = "updates"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         private const val CONNECT_TIMEOUT_MS = 15_000
-        private const val API_READ_TIMEOUT_MS = 15_000
+        private const val CHECK_READ_TIMEOUT_MS = 15_000
         private const val DOWNLOAD_READ_TIMEOUT_MS = 30_000
         private const val DOWNLOAD_BUFFER_SIZE = 16 * 1024
         private const val PROGRESS_BYTE_THRESHOLD = 64 * 1024L

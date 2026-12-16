@@ -1,15 +1,11 @@
 package com.blodyblood.app.ui.profile
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
@@ -125,23 +121,9 @@ fun AppUpdateDialog(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
-                            text = "安装包大小：${formatFileSize(state.release.assetSizeBytes)}",
+                            text = "来源：GitHub Releases",
                             style = MaterialTheme.typography.bodyMedium,
                         )
-                        if (state.release.releaseNotes.isNotBlank()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = 140.dp)
-                                    .verticalScroll(rememberScrollState()),
-                            ) {
-                                Text(
-                                    text = state.release.releaseNotes,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = palette.secondary,
-                                )
-                            }
-                        }
                     }
                 },
                 dismissButton = {

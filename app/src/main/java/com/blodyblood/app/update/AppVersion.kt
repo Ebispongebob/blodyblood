@@ -1,5 +1,8 @@
 package com.blodyblood.app.update
 
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 data class AppVersion(
@@ -47,6 +50,28 @@ object AppVersionParser {
         val current = parse(currentRaw) ?: return null
         return latest > current
     }
+}
+
+fun extractReleaseTagFromLocation(location: String): String? {
+    val trimmed = location.trim()
+    if (trimmed.isEmpty()) return null
+    val pathOnly = trimmed.substringBefore('#').substringBefore('?')
+    val marker = "/releases/tag/"
+    val markerIndex = pathOnly.indexOf(marker)
+    if (markerIndex < 0) return null
+    val afterMarker = pathOnly.substring(markerIndex + marker.length).trimEnd('/')
+    if (afterMarker.isEmpty()) return null
+    val rawSegment = afterMarker.substringAfterLast('/')
+    if (rawSegment.isEmpty()) return null
+    val decoded = runCatching {
+        URLDecoder.decode(rawSegment, StandardCharsets.UTF_8.name())
+    }.getOrNull()?.trim() ?: return null
+    return decoded.takeIf { it.isNotEmpty() }
+}
+
+fun buildReleaseApkDownloadUrl(tag: String, versionName: String): String {
+    val encodedTag = URLEncoder.encode(tag, StandardCharsets.UTF_8.name()).replace("+", "%20")
+    return "https://github.com/Ebispongebob/blodyblood/releases/download/$encodedTag/blodyblood-$versionName.apk"
 }
 
 fun formatFileSize(bytes: Long): String {

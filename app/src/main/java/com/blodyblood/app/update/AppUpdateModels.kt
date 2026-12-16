@@ -5,10 +5,7 @@ import android.content.Intent
 data class ReleaseInfo(
     val versionName: String,
     val tagName: String,
-    val apkName: String,
     val downloadUrl: String,
-    val assetSizeBytes: Long,
-    val releaseNotes: String,
 )
 
 sealed interface UpdateCheckResult {

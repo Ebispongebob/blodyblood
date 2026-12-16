@@ -41,6 +41,41 @@ class AppVersionTest {
     }
 
     @Test
+    fun `从重定向 Location 提取并解码 release tag`() {
+        assertEquals(
+            "v1.1.0",
+            extractReleaseTagFromLocation("https://github.com/Ebispongebob/blodyblood/releases/tag/v1.1.0"),
+        )
+        assertEquals(
+            "v1.2.3",
+            extractReleaseTagFromLocation("/Ebispongebob/blodyblood/releases/tag/v1.2.3/"),
+        )
+        assertEquals(
+            "v1.1.0",
+            extractReleaseTagFromLocation("https://github.com/Ebispongebob/blodyblood/releases/tag/v1.1.0?foo=1#top"),
+        )
+        assertEquals(
+            "v1.1.0",
+            extractReleaseTagFromLocation("https://github.com/Ebispongebob/blodyblood/releases/tag/v1%2E1%2E0"),
+        )
+        assertNull(extractReleaseTagFromLocation(""))
+        assertNull(extractReleaseTagFromLocation("https://github.com/Ebispongebob/blodyblood/releases"))
+        assertNull(extractReleaseTagFromLocation("https://github.com/Ebispongebob/blodyblood/releases/tag/"))
+    }
+
+    @Test
+    fun `按发布约定构造 APK 下载地址`() {
+        assertEquals(
+            "https://github.com/Ebispongebob/blodyblood/releases/download/v1.1.0/blodyblood-1.1.0.apk",
+            buildReleaseApkDownloadUrl("v1.1.0", "1.1.0"),
+        )
+        assertEquals(
+            "https://github.com/Ebispongebob/blodyblood/releases/download/1.2.0/blodyblood-1.2.0.apk",
+            buildReleaseApkDownloadUrl("1.2.0", "1.2.0"),
+        )
+    }
+
+    @Test
     fun `格式化安装包大小`() {
         assertEquals("未知", formatFileSize(0L))
         assertEquals("未知", formatFileSize(-1L))
