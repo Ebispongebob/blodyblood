@@ -1,0 +1,66 @@
+package com.blodyblood.app.ui.navigation
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.blodyblood.app.data.model.Period
+
+object Routes {
+    const val HOME = "home"
+    const val TRENDS = "trends"
+    const val RECORDS = "records"
+    const val PROFILE = "profile"
+    const val ADD_RECORD_PERIOD_ARG = "period"
+    const val ADD_RECORD = "add_record?period={$ADD_RECORD_PERIOD_ARG}"
+    const val CALENDAR = "calendar"
+    const val REMINDERS = "reminders"
+    const val REMINDER_CREATE = "reminder_create"
+    const val REMINDER_EDIT_ARG = "reminderId"
+    const val REMINDER_EDIT = "reminder_edit/{$REMINDER_EDIT_ARG}"
+    const val EDIT_RECORD_ARG = "recordId"
+    const val EDIT_RECORD = "edit_record/{$EDIT_RECORD_ARG}"
+    const val SINGLE_DAY_DAYS_ARG = "days"
+    const val SINGLE_DAY_EPOCH_ARG = "epochDay"
+    const val SINGLE_DAY_RECORD_ID_ARG = "recordId"
+    const val SINGLE_DAY =
+        "trends_day/{$SINGLE_DAY_DAYS_ARG}/{$SINGLE_DAY_EPOCH_ARG}/{$SINGLE_DAY_RECORD_ID_ARG}"
+    const val EXPORT_REPORT_DAYS_ARG = "days"
+    const val EXPORT_REPORT = "export_report?$EXPORT_REPORT_DAYS_ARG={$EXPORT_REPORT_DAYS_ARG}"
+    const val TARGET_SETTINGS = "target_settings"
+    const val BACKUP_PRIVACY = "backup_privacy"
+
+    fun addRecord(period: Period? = null): String =
+        if (period != null) "add_record?period=${period.name}" else "add_record"
+
+    fun editRecord(recordId: Long): String = "edit_record/$recordId"
+
+    fun reminderEdit(reminderId: Long): String = "reminder_edit/$reminderId"
+
+    fun singleDay(days: Int, epochDay: Long, recordId: Long): String =
+        "trends_day/$days/$epochDay/$recordId"
+
+    fun exportReport(days: Int = 14): String = "export_report?$EXPORT_REPORT_DAYS_ARG=$days"
+}
+
+enum class BottomTab(
+    val route: String,
+    val label: String,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+) {
+    HOME(Routes.HOME, "首页", Icons.Filled.Home, Icons.Outlined.Home),
+    TRENDS(Routes.TRENDS, "趋势", Icons.Filled.Insights, Icons.Outlined.Insights),
+    RECORDS(Routes.RECORDS, "记录", Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong),
+    PROFILE(Routes.PROFILE, "我的", Icons.Filled.Person, Icons.Outlined.Person),
+}
+
+val LeftTabs = listOf(BottomTab.HOME, BottomTab.TRENDS)
+
+val RightTabs = listOf(BottomTab.RECORDS, BottomTab.PROFILE)
