@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.HorizontalDivider
@@ -318,8 +319,79 @@ fun ProfileScreen(
                     color = palette.secondary,
                 )
             }
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable(
+                        enabled = state.updateDialog == null,
+                        role = Role.Button,
+                        onClick = viewModel::startUpdateCheck,
+                    ),
+                shape = RoundedCornerShape(20.dp),
+                color = palette.card,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 64.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.SystemUpdate,
+                        contentDescription = null,
+                        tint = palette.teal,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "检查更新",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = palette.ink,
+                        )
+                        Text(
+                            text = "当前版本 ${state.currentVersionName}",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = palette.secondary,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = palette.secondary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
             Spacer(Modifier.height(4.dp))
         }
+    }
+
+    state.updateDialog?.let { dialogState ->
+        AppUpdateDialog(
+            state = dialogState,
+            palette = palette,
+            onDismiss = viewModel::cancelAndDismissUpdateDialog,
+            onRetryCheck = viewModel::retryUpdateCheck,
+            onStartDownload = viewModel::startDownload,
+            onInstallClick = {
+                viewModel.onInstallUpdateClicked { intent ->
+                    runCatching {
+                        context.startActivity(intent)
+                        true
+                    }.getOrDefault(false)
+                }
+            },
+        )
     }
 }
 
