@@ -188,63 +188,83 @@ fun AddRecordScreen(
             )
         },
     ) { innerPadding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
-                .verticalScroll(scrollState)
-                .padding(bottom = BlodySpacing.CardSpacing),
         ) {
-            MorningLakeReadingHero(
-                state = state,
-                palette = palette,
-                onUnitSelected = viewModel::onUnitSelected,
-                onRulerValueChange = viewModel::onRulerValueChange,
-            )
+            val pinReading = keypadExpanded && !imeVisible && maxHeight < 240.dp * LocalDensity.current.fontScale
+            Column(Modifier.fillMaxSize()) {
+                if (pinReading) {
+                    ReadingValue(
+                        state = state,
+                        palette = palette,
+                        compact = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(palette.cardBg)
+                            .padding(horizontal = BlodySpacing.ScreenHorizontal, vertical = 4.dp),
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(scrollState)
+                        .padding(bottom = BlodySpacing.CardSpacing),
+                ) {
+                    MorningLakeReadingHero(
+                        state = state,
+                        readingPinned = pinReading,
+                        palette = palette,
+                        onUnitSelected = viewModel::onUnitSelected,
+                        onRulerValueChange = viewModel::onRulerValueChange,
+                    )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = BlodySpacing.ScreenHorizontal)
-                    .padding(top = 14.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                PeriodSection(
-                    selected = state.period,
-                    enabled = state.isInteractive,
-                    palette = palette,
-                    onSelectPeriod = viewModel::onPeriodSelected,
-                )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = BlodySpacing.ScreenHorizontal)
+                            .padding(top = 14.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        PeriodSection(
+                            selected = state.period,
+                            enabled = state.isInteractive,
+                            palette = palette,
+                            onSelectPeriod = viewModel::onPeriodSelected,
+                        )
 
-                MeasuredTimeCard(
-                    measuredAtMillis = state.measuredAtMillis,
-                    enabled = state.isInteractive,
-                    palette = palette,
-                    onChangeMeasuredAt = viewModel::onMeasuredAtChange,
-                )
+                        MeasuredTimeCard(
+                            measuredAtMillis = state.measuredAtMillis,
+                            enabled = state.isInteractive,
+                            palette = palette,
+                            onChangeMeasuredAt = viewModel::onMeasuredAtChange,
+                        )
 
-                AssociatedTagSection(
-                    tagDetails = state.tagDetails,
-                    enabled = state.isInteractive,
-                    palette = palette,
-                    onToggle = viewModel::onTagToggled,
-                    onDetailChange = viewModel::onTagDetailChange,
-                )
+                        AssociatedTagSection(
+                            tagDetails = state.tagDetails,
+                            enabled = state.isInteractive,
+                            palette = palette,
+                            onToggle = viewModel::onTagToggled,
+                            onDetailChange = viewModel::onTagDetailChange,
+                        )
 
-                NoteEntrySection(
-                    note = state.note,
-                    expanded = noteExpanded,
-                    enabled = state.isInteractive,
-                    palette = palette,
-                    onExpand = { noteExpanded = true },
-                    onCollapse = {
-                        focusManager.clearFocus()
-                        keyboardController?.hide()
-                        noteExpanded = false
-                    },
-                    onNoteChange = viewModel::onNoteChange,
-                )
+                        NoteEntrySection(
+                            note = state.note,
+                            expanded = noteExpanded,
+                            enabled = state.isInteractive,
+                            palette = palette,
+                            onExpand = { noteExpanded = true },
+                            onCollapse = {
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                                noteExpanded = false
+                            },
+                            onNoteChange = viewModel::onNoteChange,
+                        )
+                    }
+                }
             }
         }
     }

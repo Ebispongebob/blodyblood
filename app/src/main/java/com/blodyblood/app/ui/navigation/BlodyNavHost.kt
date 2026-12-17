@@ -173,10 +173,12 @@ fun BlodyApp(
             }
         },
         snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = if (showBottomBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars),
-            )
+            if (currentRoute != Routes.REMINDERS) {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = if (showBottomBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                )
+            }
         },
     ) { innerPadding ->
         NavHost(
@@ -308,6 +310,7 @@ fun BlodyApp(
             }
             composable(Routes.REMINDERS) {
                 RemindersScreen(
+                    snackbarHostState = snackbarHostState,
                     onBack = { navController.popBackStack() },
                     onCreateReminder = {
                         navController.navigate(Routes.REMINDER_CREATE) { launchSingleTop = true }

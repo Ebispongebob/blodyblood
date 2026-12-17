@@ -221,25 +221,53 @@ internal fun MorningLakeTopBar(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun MorningLakeReadingHero(
+internal fun ReadingValue(
     state: AddRecordUiState,
     palette: MorningLakePalette,
-    onUnitSelected: (GlucoseUnit) -> Unit,
-    onRulerValueChange: (Double) -> Unit,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val statusPalette = LocalBlodyColors.current.statusPalette
-    val status = state.status
-    val kind = status?.let { statusKind(it) }
     val displayValue = if (state.isEmpty) "—" else state.input
-    val displayColor = when (status) {
+    val displayColor = when (state.status) {
         GlucoseStatus.LOW -> statusPalette.low.text
         GlucoseStatus.HIGH -> statusPalette.high.text
         GlucoseStatus.CRITICAL -> statusPalette.critical.text
         else -> palette.heroText
     }
 
+    Row(
+        modifier = modifier.semantics(mergeDescendants = true) {
+            contentDescription = "当前血糖 ${state.input.ifEmpty { "未输入" }} ${state.unit.symbol}"
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = displayValue,
+            style = if (compact) KeyReadingTextStyle.copy(fontSize = 28.sp, lineHeight = 34.sp) else KeyReadingTextStyle,
+            color = displayColor,
+        )
+        Text(
+            text = state.unit.symbol,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+            color = palette.heroSubText,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun MorningLakeReadingHero(
+    state: AddRecordUiState,
+    readingPinned: Boolean,
+    palette: MorningLakePalette,
+    onUnitSelected: (GlucoseUnit) -> Unit,
+    onRulerValueChange: (Double) -> Unit,
+) {
+    val status = state.status
+    val kind = status?.let { statusKind(it) }
     BlodyCard(
         modifier = Modifier
             .padding(horizontal = BlodySpacing.ScreenHorizontal)
@@ -269,37 +297,11 @@ internal fun MorningLakeReadingHero(
         Spacer(Modifier.height(10.dp))
 
         FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) {
-                    contentDescription = if (state.isEmpty) {
-                        "当前血糖 未输入 ${state.unit.symbol}"
-                    } else {
-                        "当前血糖 $displayValue ${state.unit.symbol}"
-                    }
-                },
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Text(
-                    text = displayValue,
-                    style = KeyReadingTextStyle,
-                    color = displayColor,
-                )
-                Text(
-                    text = state.unit.symbol,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = palette.heroSubText,
-                    modifier = Modifier.padding(bottom = 7.dp),
-                )
-            }
+            if (!readingPinned) ReadingValue(state, palette)
 
             when {
                 kind != null -> {
