@@ -301,8 +301,7 @@ class RemindersViewModel @Inject constructor(
                     permissionStatusFlow.value = perm
                     when {
                         !result.scheduled -> onMessage("提醒已开启，但系统调度失败，请检查系统设置")
-                        !perm.canPostNotifications -> onMessage("提醒已开启，但通知已关闭，到点无法收到通知")
-                        !result.exact -> onMessage("提醒已开启，未开启精确闹钟，提醒可能略有延迟")
+                        perm.canPostNotifications && !result.exact -> onMessage("提醒已开启，未开启精确闹钟，提醒可能略有延迟")
                     }
                 } else {
                     scheduler.cancelReminder(updated.id)

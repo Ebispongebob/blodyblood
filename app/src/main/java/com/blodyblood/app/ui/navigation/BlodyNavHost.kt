@@ -313,9 +313,11 @@ fun BlodyApp(
                     snackbarHostState = snackbarHostState,
                     onBack = { navController.popBackStack() },
                     onCreateReminder = {
+                        snackbarHostState.currentSnackbarData?.dismiss()
                         navController.navigate(Routes.REMINDER_CREATE) { launchSingleTop = true }
                     },
                     onEditReminder = { reminderId ->
+                        snackbarHostState.currentSnackbarData?.dismiss()
                         navController.navigate(Routes.reminderEdit(reminderId)) {
                             launchSingleTop = true
                         }

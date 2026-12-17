@@ -205,15 +205,15 @@ fun RemindersScreen(
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(horizontal = BlodySpacing.ScreenHorizontal, vertical = 10.dp),
-                contentAlignment = Alignment.CenterEnd,
+                horizontalAlignment = Alignment.End,
             ) {
+                SnackbarHost(snackbarHostState)
                 Button(
                     onClick = onCreateReminder,
                     shape = RoundedCornerShape(28.dp),
@@ -921,7 +921,7 @@ private fun PermissionWarningCard(
     when {
         !status.canPostNotifications -> {
             title = "通知已关闭"
-            body = "到点时无法收到通知。"
+            body = "即使已开启计划，到点也无法收到通知。"
         }
         status.hasDisabledChannels -> {
             title = "部分提醒渠道已关闭"
