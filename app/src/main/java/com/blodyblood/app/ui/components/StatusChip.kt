@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +29,7 @@ fun StatusChip(
     modifier: Modifier = Modifier,
     text: String = kind.label,
     showDot: Boolean = true,
+    useCheckIconForNormal: Boolean = false,
 ) {
     val colors = LocalBlodyColors.current.statusPalette.colorsFor(kind)
     Row(
@@ -34,12 +38,19 @@ fun StatusChip(
             .padding(horizontal = 10.dp, vertical = 4.dp)
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        if (showDot) {
+        if (useCheckIconForNormal && kind == StatusKind.NORMAL) {
+            Icon(
+                imageVector = Icons.Filled.CheckCircle,
+                contentDescription = null,
+                tint = colors.text,
+                modifier = Modifier.size(14.dp),
+            )
+        } else if (showDot) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(7.dp)
                     .background(colors.dot, CircleShape),
             )
         }
@@ -64,7 +75,7 @@ fun StatusLabel(
         text = text,
         modifier = modifier
             .background(containerColor, RoundedCornerShape(50))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         color = textColor,

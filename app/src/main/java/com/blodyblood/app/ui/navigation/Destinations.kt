@@ -1,14 +1,14 @@
 package com.blodyblood.app.ui.navigation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
+import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.blodyblood.app.data.model.Period
 
@@ -64,8 +64,8 @@ enum class BottomTab(
     val unselectedIcon: ImageVector,
 ) {
     HOME(Routes.HOME, "首页", Icons.Filled.Home, Icons.Outlined.Home),
-    TRENDS(Routes.TRENDS, "趋势", Icons.Filled.Insights, Icons.Outlined.Insights),
-    RECORDS(Routes.RECORDS, "记录", Icons.Filled.ReceiptLong, Icons.Outlined.ReceiptLong),
+    TRENDS(Routes.TRENDS, "趋势", Icons.AutoMirrored.Filled.ShowChart, Icons.AutoMirrored.Outlined.ShowChart),
+    RECORDS(Routes.RECORDS, "记录", Icons.AutoMirrored.Filled.Assignment, Icons.AutoMirrored.Outlined.Assignment),
     PROFILE(Routes.PROFILE, "我的", Icons.Filled.Person, Icons.Outlined.Person),
 }
 

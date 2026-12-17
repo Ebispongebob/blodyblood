@@ -41,8 +41,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -123,10 +127,10 @@ internal fun TrendChartCard(
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
-                    text = "血糖趋势",
+                    text = if (singleDay) "单日血糖趋势" else "近${days}天血糖趋势",
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                     ),
                     color = palette.ink,
                 )
@@ -444,15 +448,17 @@ private fun TrendLineCanvas(
             return plotLeft + frac.coerceIn(0f, 1f) * plotWidth
         }
 
+        val gridDash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()), 0f)
         val minYGap = sampleXHeight * 1.1f
         var lastLabelTop = Float.NEGATIVE_INFINITY
         yTicksMmol.forEachIndexed { idx, tick ->
             val y = mapY(tick)
             drawLine(
-                color = palette.line,
+                color = palette.line.copy(alpha = 0.8f),
                 start = Offset(plotLeft, y),
                 end = Offset(plotRight, y),
                 strokeWidth = 1.dp.toPx(),
+                pathEffect = gridDash,
             )
             val measured = textMeasurer.measure(yLabels[idx], axisTextStyle)
             val labelTop = (y - measured.size.height / 2f).coerceIn(0f, plotBottom - measured.size.height / 2f)
@@ -592,19 +598,61 @@ private fun TrendLineCanvas(
             plottedCenters = centers
         }
 
-        val lineStroke = 1.85.dp.toPx()
-        for (i in 1 until points.size) {
-            val prev = points[i - 1]
-            val curr = points[i]
-            val gapDays = ChronoUnit.DAYS.between(prev.localDate, curr.localDate)
-            if (singleDay || gapDays <= 1L) {
-                drawLine(
-                    color = palette.teal,
-                    start = centers[i - 1],
-                    end = centers[i],
-                    strokeWidth = lineStroke,
-                    cap = StrokeCap.Round,
-                )
+        val lineStroke = 2.4.dp.toPx()
+        // Draw contiguous segments with smooth Bezier area fill + curve
+        if (centers.size > 1) {
+            var segStart = 0
+            while (segStart < centers.size) {
+                var segEnd = segStart
+                while (segEnd + 1 < centers.size) {
+                    val gapDays = ChronoUnit.DAYS.between(
+                        points[segEnd].localDate,
+                        points[segEnd + 1].localDate,
+                    )
+                    if (singleDay || gapDays <= 1L) {
+                        segEnd++
+                    } else {
+                        break
+                    }
+                }
+                if (segEnd > segStart) {
+                    val segLinePath = Path().apply {
+                        moveTo(centers[segStart].x, centers[segStart].y)
+                        for (i in segStart until segEnd) {
+                            val p0 = centers[i]
+                            val p1 = centers[i + 1]
+                            val midX = (p0.x + p1.x) / 2f
+                            cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+                        }
+                    }
+                    val segFillPath = Path().apply {
+                        addPath(segLinePath)
+                        lineTo(centers[segEnd].x, plotBottom)
+                        lineTo(centers[segStart].x, plotBottom)
+                        close()
+                    }
+                    drawPath(
+                        path = segFillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                palette.teal.copy(alpha = 0.24f),
+                                palette.teal.copy(alpha = 0.02f),
+                            ),
+                            startY = plotTop,
+                            endY = plotBottom,
+                        ),
+                    )
+                    drawPath(
+                        path = segLinePath,
+                        color = palette.teal,
+                        style = Stroke(
+                            width = lineStroke,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        ),
+                    )
+                }
+                segStart = segEnd + 1
             }
         }
 
@@ -612,33 +660,66 @@ private fun TrendLineCanvas(
         if (selIdx >= 0) {
             val selCenter = centers[selIdx]
             drawLine(
-                color = palette.teal,
-                start = Offset(selCenter.x, (plotTop - 6.dp.toPx()).coerceAtLeast(0f)),
+                color = palette.teal.copy(alpha = 0.65f),
+                start = Offset(selCenter.x, (plotTop - 4.dp.toPx()).coerceAtLeast(0f)),
                 end = Offset(selCenter.x, plotBottom),
                 strokeWidth = 1.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx()), 0f),
             )
         }
 
-        val dotRadius = if (!singleDay && days > 30) 2.5.dp.toPx() else 4.dp.toPx()
-        val dotStroke = 1.3.dp.toPx()
+        val dotRadius = if (!singleDay && days > 30) 2.6.dp.toPx() else 4.dp.toPx()
+        val dotStroke = 1.4.dp.toPx()
         points.forEachIndexed { idx, p ->
             if (idx == selIdx) return@forEachIndexed
             val c = centers[idx]
-            val dotColor = statusPalette.colorsFor(p.status.toHistoryStatusKind()).dot
+            val dotColor = if (!singleDay && days <= 14) palette.teal else statusPalette.colorsFor(p.status.toHistoryStatusKind()).dot
             drawCircle(color = palette.card, radius = dotRadius + dotStroke, center = c)
             drawCircle(color = dotColor, radius = dotRadius, center = c)
         }
         if (selIdx >= 0) {
             val sp = points[selIdx]
             val sc = centers[selIdx]
-            val dotColor = statusPalette.colorsFor(sp.status.toHistoryStatusKind()).dot
+            val dotColor = palette.teal
+            drawCircle(color = dotColor.copy(alpha = 0.22f), radius = 11.dp.toPx(), center = sc)
             drawCircle(color = palette.card, radius = 6.dp.toPx(), center = sc)
             drawCircle(
                 color = dotColor,
-                radius = 6.dp.toPx(),
+                radius = 5.5.dp.toPx(),
                 center = sc,
-                style = Stroke(width = 3.dp.toPx()),
+                style = Stroke(width = 2.8.dp.toPx()),
+            )
+            // Floating value pill above selected point
+            val badgeText = "${sp.formattedValue} ${sp.unit.symbol}"
+            val badgeStyle = TextStyle(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.teal,
+                fontFeatureSettings = "tnum",
+            )
+            val measuredBadge = textMeasurer.measure(badgeText, badgeStyle)
+            val padH = 8.dp.toPx()
+            val padV = 4.dp.toPx()
+            val pillW = measuredBadge.size.width + padH * 2f
+            val pillH = measuredBadge.size.height + padV * 2f
+            val pillLeft = (sc.x - pillW / 2f).coerceIn(plotLeft, (plotRight - pillW).coerceAtLeast(plotLeft))
+            val pillTop = (sc.y - pillH - 12.dp.toPx()).coerceAtLeast(0f)
+            drawRoundRect(
+                color = palette.card,
+                topLeft = Offset(pillLeft, pillTop),
+                size = Size(pillW, pillH),
+                cornerRadius = CornerRadius(pillH / 2f, pillH / 2f),
+            )
+            drawRoundRect(
+                color = palette.teal.copy(alpha = 0.55f),
+                topLeft = Offset(pillLeft, pillTop),
+                size = Size(pillW, pillH),
+                cornerRadius = CornerRadius(pillH / 2f, pillH / 2f),
+                style = Stroke(width = 1.dp.toPx()),
+            )
+            drawText(
+                textLayoutResult = measuredBadge,
+                topLeft = Offset(pillLeft + padH, pillTop + padV),
             )
         }
     }

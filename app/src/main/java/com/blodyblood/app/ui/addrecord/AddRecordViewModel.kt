@@ -28,7 +28,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -48,6 +47,8 @@ data class AddRecordUiState(
     val initialNote: String = "",
     val initialTagDetails: Map<RecordTagType, String> = emptyMap(),
     val input: String = "",
+    // 单位切换只改变显示，保留原始数值，直到用户实际修改读数。
+    val convertedMmol: Double? = null,
     val unit: GlucoseUnit = GlucoseUnit.MMOL,
     val settings: UserSettings = UserSettings(),
     val period: Period,
@@ -68,7 +69,7 @@ data class AddRecordUiState(
         get() = isEditMode && originalRecord != null && input == initialInput && unit == initialUnit
 
     val storageMmol: Double?
-        get() = if (readingUnchangedInEdit) {
+        get() = convertedMmol ?: if (readingUnchangedInEdit) {
             originalRecord?.valueMmol
         } else {
             inputValue?.takeIf { isValidInput(it, unit) }?.let { toStorageMmol(it, unit) }
@@ -88,7 +89,7 @@ data class AddRecordUiState(
             if (loading || loadFailed || originalRecord == null) {
                 false
             } else {
-                input != initialInput ||
+                storageMmol != originalRecord.valueMmol ||
                     period != initialPeriod ||
                     measuredAtMillis != initialMeasuredAtMillis ||
                     note.trim() != initialNote.trim() ||
@@ -109,6 +110,24 @@ data class AddRecordUiState(
                 postMealUpper = settings.postMealUpper,
             )
             return classifyGlucose(mmol, range.start, range.endInclusive)
+        }
+
+    val targetRangeHint: String
+        get() {
+            val range = targetRangeFor(
+                period = period,
+                fastingLower = settings.fastingLower,
+                fastingUpper = settings.fastingUpper,
+                postMealLower = settings.postMealLower,
+                postMealUpper = settings.postMealUpper,
+            )
+            val rangeText = "${formatGlucose(range.start, unit)}–${formatGlucose(range.endInclusive, unit)} ${unit.symbol}"
+            return when (status) {
+                GlucoseStatus.NORMAL -> "处于${period.timeLabel}目标区间（$rangeText）"
+                GlucoseStatus.LOW -> "低于${period.timeLabel}目标区间（$rangeText）"
+                GlucoseStatus.HIGH, GlucoseStatus.CRITICAL -> "高于${period.timeLabel}目标区间（$rangeText）"
+                null -> "${period.timeLabel}目标区间：$rangeText"
+            }
         }
 
     val validationMessage: String?
@@ -159,7 +178,7 @@ class AddRecordViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(
         AddRecordUiState(
             isEditMode = isEditMode,
-            loading = isEditMode,
+            loading = true,
             period = defaultPeriod,
             measuredAtMillis = initialNow,
             initialPeriod = defaultPeriod,
@@ -220,7 +239,7 @@ class AddRecordViewModel @Inject constructor(
                 }
                 settingsRepository.observeSettingsForMember(existing.memberId).collect { settings ->
                     _uiState.update { state ->
-                        state.copy(settings = settings, unit = settings.unit)
+                        state.copy(settings = settings)
                     }
                 }
             } else {
@@ -230,6 +249,7 @@ class AddRecordViewModel @Inject constructor(
                 val initialSettings = settingsRepository.getSettingsForMember(targetMember.id)
                 _uiState.update { state ->
                     state.copy(
+                        loading = false,
                         memberId = targetMember.id,
                         memberName = targetMember.name,
                         settings = initialSettings,
@@ -238,7 +258,7 @@ class AddRecordViewModel @Inject constructor(
                 }
                 settingsRepository.observeSettingsForMember(targetMember.id).collect { settings ->
                     _uiState.update { state ->
-                        state.copy(settings = settings, unit = settings.unit)
+                        state.copy(settings = settings)
                     }
                 }
             }
@@ -249,7 +269,8 @@ class AddRecordViewModel @Inject constructor(
         require(digit in '0'..'9')
         _uiState.update { state ->
             if (!state.isInteractive) return@update state
-            state.copy(input = appendDigit(state.input, digit, state.unit), errorMessage = null)
+            val next = appendDigit(state.input, digit, state.unit)
+            if (next == state.input) state else state.copy(input = next, convertedMmol = null, errorMessage = null)
         }
     }
 
@@ -257,14 +278,53 @@ class AddRecordViewModel @Inject constructor(
         _uiState.update { state ->
             if (!state.isInteractive) return@update state
             if (state.unit != GlucoseUnit.MMOL || state.input.contains('.')) return@update state
-            state.copy(input = if (state.input.isEmpty()) "0." else state.input + ".", errorMessage = null)
+            state.copy(convertedMmol = null, input = if (state.input.isEmpty()) "0." else state.input + ".", errorMessage = null)
         }
     }
 
     fun onBackspace() {
         _uiState.update { state ->
             if (!state.isInteractive) return@update state
-            state.copy(input = state.input.dropLast(1), errorMessage = null)
+            state.copy(input = state.input.dropLast(1), convertedMmol = null, errorMessage = null)
+        }
+    }
+
+    fun onRulerValueChange(displayValue: Double) {
+        _uiState.update { state ->
+            if (!state.isInteractive) return@update state
+            val formatted = when (state.unit) {
+                GlucoseUnit.MMOL -> {
+                    val clamped = displayValue.coerceIn(
+                        GlucoseThresholds.VALID_MIN_MMOL,
+                        GlucoseThresholds.VALID_MAX_MMOL,
+                    )
+                    String.format(java.util.Locale.US, "%.1f", clamped)
+                }
+                GlucoseUnit.MGDL -> {
+                    val clamped = displayValue.coerceIn(
+                        GlucoseThresholds.VALID_MIN_MGDL.toDouble(),
+                        GlucoseThresholds.VALID_MAX_MGDL.toDouble(),
+                    )
+                    kotlin.math.round(clamped).toInt().toString()
+                }
+            }
+            if (formatted == state.input) state else state.copy(input = formatted, convertedMmol = null, errorMessage = null)
+        }
+    }
+
+    fun onUnitSelected(newUnit: GlucoseUnit) {
+        _uiState.update { state ->
+            if (!state.isInteractive || state.unit == newUnit) return@update state
+            val mmol = state.storageMmol
+            if (!state.isEmpty && mmol == null) {
+                return@update state.copy(errorMessage = "请先补全或清空读数，再切换单位")
+            }
+            state.copy(
+                unit = newUnit,
+                input = mmol?.let { formatGlucose(it, newUnit) }.orEmpty(),
+                convertedMmol = mmol,
+                errorMessage = null,
+            )
         }
     }
 

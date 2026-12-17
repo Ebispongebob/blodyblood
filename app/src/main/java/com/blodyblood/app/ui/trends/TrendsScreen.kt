@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -185,7 +186,7 @@ fun TrendsScreen(
                 .fillMaxSize()
                 .verticalScroll(scrollState)
                 .padding(horizontal = BlodySpacing.ScreenHorizontal)
-                .padding(top = BlodySpacing.CardSpacing, bottom = 24.dp),
+                .padding(top = BlodySpacing.CardSpacing, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(BlodySpacing.CardSpacing),
         ) {
             val summary = state.summary
@@ -217,6 +218,12 @@ fun TrendsScreen(
                     palette = palette,
                 )
 
+                TirDistributionCard(
+                    summary = summary,
+                    palette = palette,
+                    onClick = { activeInfoSheet = TrendInfoSheetType.TIR },
+                )
+
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val singleColumn = maxWidth < 330.dp || density.fontScale >= 1.3f
                     MetricTilesGrid(
@@ -224,7 +231,6 @@ fun TrendsScreen(
                         unit = state.settings.unit,
                         singleColumn = singleColumn,
                         palette = palette,
-                        onOpenTirInfo = { activeInfoSheet = TrendInfoSheetType.TIR },
                         onOpenEhba1cInfo = { activeInfoSheet = TrendInfoSheetType.EHBA1C },
                     )
                 }
@@ -235,6 +241,11 @@ fun TrendsScreen(
                     palette = palette,
                 )
             }
+            Spacer(
+                modifier = Modifier
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .height(BlodySpacing.FloatingDockBottomClearance),
+            )
         }
     }
 
@@ -308,21 +319,153 @@ private fun RangeSegmentedPill(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TirDistributionCard(
+    summary: TrendPeriodSummary,
+    palette: TrendsPalette,
+    onClick: () -> Unit,
+) {
+    val statusPalette = LocalBlodyColors.current.statusPalette
+    val normalColor = statusPalette.normal.dot
+    val highColor = palette.coral
+    val lowColor = statusPalette.low.dot
+
+    BlodyCard(
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(role = Role.Button, onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "目标区间分布 (TIR)",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = palette.ink,
+            )
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = "达标率说明",
+                tint = palette.secondary,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(12.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(palette.pad),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (summary.tirPercentRounded > 0) {
+                Box(
+                    modifier = Modifier
+                        .weight(summary.tirPercentRounded.toFloat())
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(normalColor),
+                )
+            }
+            if (summary.highPercentRounded > 0) {
+                Box(
+                    modifier = Modifier
+                        .weight(summary.highPercentRounded.toFloat())
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(highColor),
+                )
+            }
+            if (summary.lowPercentRounded > 0) {
+                Box(
+                    modifier = Modifier
+                        .weight(summary.lowPercentRounded.toFloat())
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(lowColor),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            TirLegendItem(color = normalColor, label = "达标 ${summary.tirPercentRounded}%", textColor = palette.secondary)
+            TirLegendItem(color = highColor, label = "偏高 ${summary.highPercentRounded}%", textColor = palette.secondary)
+            TirLegendItem(color = lowColor, label = "偏低 ${summary.lowPercentRounded}%", textColor = palette.secondary)
+        }
+    }
+}
+
+@Composable
+private fun TirLegendItem(
+    color: Color,
+    label: String,
+    textColor: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .background(color, CircleShape),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 13.sp,
+                fontFeatureSettings = "tnum",
+            ),
+            color = textColor,
+        )
+    }
+}
+
 @Composable
 private fun MetricTilesGrid(
     summary: TrendPeriodSummary,
     unit: GlucoseUnit,
     singleColumn: Boolean,
     palette: TrendsPalette,
-    onOpenTirInfo: () -> Unit,
     onOpenEhba1cInfo: () -> Unit,
 ) {
     if (singleColumn) {
         Column(verticalArrangement = Arrangement.spacedBy(BlodySpacing.CardSpacing)) {
             AverageMetricTile(summary, unit, palette, Modifier.fillMaxWidth())
-            TirMetricTile(summary, palette, onOpenTirInfo, Modifier.fillMaxWidth())
             Ehba1cMetricTile(summary, palette, onOpenEhba1cInfo, Modifier.fillMaxWidth())
-            RangeMetricTile(summary, unit, palette, Modifier.fillMaxWidth())
+            ExtremeMetricTile(
+                title = "最高值",
+                value = summary.formattedMax,
+                unit = unit,
+                timestamp = summary.maxTimeText,
+                timestampColor = palette.coral,
+                palette = palette,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            ExtremeMetricTile(
+                title = "最低值",
+                value = summary.formattedMin,
+                unit = unit,
+                timestamp = summary.minTimeText,
+                timestampColor = LocalBlodyColors.current.statusPalette.low.text,
+                palette = palette,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     } else {
         Column(verticalArrangement = Arrangement.spacedBy(BlodySpacing.CardSpacing)) {
@@ -340,10 +483,10 @@ private fun MetricTilesGrid(
                         .weight(1f)
                         .fillMaxHeight(),
                 )
-                TirMetricTile(
+                Ehba1cMetricTile(
                     summary = summary,
                     palette = palette,
-                    onClick = onOpenTirInfo,
+                    onClick = onOpenEhba1cInfo,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
@@ -355,17 +498,23 @@ private fun MetricTilesGrid(
                     .height(IntrinsicSize.Min),
                 horizontalArrangement = Arrangement.spacedBy(BlodySpacing.CardSpacing),
             ) {
-                Ehba1cMetricTile(
-                    summary = summary,
+                ExtremeMetricTile(
+                    title = "最高值",
+                    value = summary.formattedMax,
+                    unit = unit,
+                    timestamp = summary.maxTimeText,
+                    timestampColor = palette.coral,
                     palette = palette,
-                    onClick = onOpenEhba1cInfo,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight(),
                 )
-                RangeMetricTile(
-                    summary = summary,
+                ExtremeMetricTile(
+                    title = "最低值",
+                    value = summary.formattedMin,
                     unit = unit,
+                    timestamp = summary.minTimeText,
+                    timestampColor = LocalBlodyColors.current.statusPalette.low.text,
                     palette = palette,
                     modifier = Modifier
                         .weight(1f)
@@ -428,53 +577,54 @@ private fun AverageMetricTile(
 }
 
 @Composable
-private fun TirMetricTile(
-    summary: TrendPeriodSummary,
+private fun ExtremeMetricTile(
+    title: String,
+    value: String,
+    unit: GlucoseUnit,
+    timestamp: String,
+    timestampColor: Color,
     palette: TrendsPalette,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BlodyCard(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .clickable(role = Role.Button, onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "达标率",
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                color = palette.secondary,
-            )
-            Icon(
-                imageVector = Icons.Outlined.Info,
-                contentDescription = "达标率说明",
-                tint = palette.secondary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+    BlodyCard(modifier = modifier) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+            color = palette.secondary,
+        )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "${summary.tirPercentRounded}%",
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum",
-            ),
-            color = palette.ink,
+            text = buildAnnotatedString {
+                withStyle(
+                    SpanStyle(
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.ink,
+                    ),
+                ) {
+                    append(value)
+                }
+                withStyle(
+                    SpanStyle(
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = palette.secondary,
+                    ),
+                ) {
+                    append(" ${unit.symbol}")
+                }
+            },
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "${summary.inRangeCount}/${summary.count} 次 · 目标 >80%",
+            text = timestamp.ifEmpty { "—" },
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Normal,
+                fontWeight = FontWeight.Medium,
                 fontFeatureSettings = "tnum",
             ),
-            color = if (summary.tirTargetMet) palette.ok else palette.secondary,
+            color = timestampColor,
         )
     }
 }
@@ -510,60 +660,36 @@ private fun Ehba1cMetricTile(
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = summary.formattedEhba1c ?: "--",
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum",
-            ),
-            color = palette.ink,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = if (summary.formattedEhba1c != null) {
-                "仅供参考，不能替代医院静脉血检测"
-            } else {
-                "记录满 10 条后生成估算值"
+            text = buildAnnotatedString {
+                withStyle(
+                    SpanStyle(
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.ink,
+                    ),
+                ) {
+                    append(summary.formattedEhba1c ?: "--")
+                }
+                if (summary.formattedEhba1c != null) {
+                    withStyle(
+                        SpanStyle(
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Normal,
+                            color = palette.secondary,
+                        ),
+                    ) {
+                        append(" HbA1c 估算")
+                    }
+                }
             },
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Normal,
-            ),
-            color = palette.secondary,
-        )
-    }
-}
-
-@Composable
-private fun RangeMetricTile(
-    summary: TrendPeriodSummary,
-    unit: GlucoseUnit,
-    palette: TrendsPalette,
-    modifier: Modifier = Modifier,
-) {
-    BlodyCard(modifier = modifier) {
-        Text(
-            text = "波动范围",
-            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-            color = palette.secondary,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = summary.formattedRange,
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum",
-            ),
-            color = palette.ink,
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "标准差 ${summary.formattedStdDev} ${unit.symbol}",
+            text = if (summary.formattedEhba1c == null) "记录满 10 条后生成" else "仅供参考",
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Normal,
-                fontFeatureSettings = "tnum",
             ),
             color = palette.secondary,
         )

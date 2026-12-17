@@ -125,7 +125,9 @@ data class HomeUiState(
     val heroSubInfo: HomeHeroSubInfo? = null,
     val todayPoints: List<HomeRecordItem> = emptyList(),
     val averageText: String = "—",
+    val todayStabilityText: String = "今日暂无记录",
     val tirPercent: Int? = null,
+    val tirTargetMet: Boolean = false,
     val todayCount: Int = 0,
     val recentRecords: List<HomeRecordItem> = emptyList(),
     val fastingRangeWithUnit: String = "4.4–7.0 mmol/L",
@@ -252,6 +254,9 @@ class HomeViewModel @Inject constructor(
 
         val recentItems = sortedDesc.take(3).map { it.toHomeItem(settings, window) }
 
+        val stabilityText = stats.stdDevMmol?.let { "标准差 ${formatGlucose(it, unit)} ${unit.symbol}" }
+            ?: "今日暂无记录"
+
         val fastingRange = formatRangeWithUnit(settings.fastingLower, settings.fastingUpper, unit)
         val postMealRange = formatRangeWithUnit(settings.postMealLower, settings.postMealUpper, unit)
 
@@ -264,7 +269,9 @@ class HomeViewModel @Inject constructor(
             heroSubInfo = heroSubInfo,
             todayPoints = todayItems,
             averageText = stats.averageMmol?.let { formatGlucose(it, unit) } ?: "—",
+            todayStabilityText = stabilityText,
             tirPercent = stats.tirPercent?.roundToInt(),
+            tirTargetMet = (stats.tirPercent ?: 0.0) > 80.0,
             todayCount = stats.count,
             recentRecords = recentItems,
             fastingRangeWithUnit = fastingRange,

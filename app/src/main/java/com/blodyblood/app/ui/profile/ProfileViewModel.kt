@@ -79,7 +79,7 @@ data class ProfileUiState(
         updatedAt = 0L,
     ),
     val memberCount: Int = 1,
-    val recordedDaysCount: Int = 0,
+    val streakDays: Int = 0,
     val settings: UserSettings = UserSettings(),
     val fastingRangeNumbers: String = "4.4 – 7.0",
     val postMealRangeNumbers: String = "4.4 – 10.0",
@@ -92,7 +92,7 @@ data class ProfileUiState(
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     glucoseRepository: GlucoseRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     familyMemberRepository: FamilyMemberRepository,
     private val appUpdateManager: AppUpdateManager,
 ) : ViewModel() {
@@ -117,14 +117,17 @@ class ProfileViewModel @Inject constructor(
                     .asSequence()
                     .filter { it.measuredAt <= timeCtx.nowMillis }
                     .map { Instant.ofEpochMilli(it.measuredAt).atZone(timeCtx.zoneId).toLocalDate() }
-                    .distinct()
+                    .toSet()
+                val today = Instant.ofEpochMilli(timeCtx.nowMillis).atZone(timeCtx.zoneId).toLocalDate()
+                val streak = generateSequence(today) { it.minusDays(1) }
+                    .takeWhile { it in recordedDays }
                     .count()
 
                 val unit = settings.unit
                 ProfileUiState(
                     activeMember = member,
                     memberCount = allMembers.size.coerceAtLeast(1),
-                    recordedDaysCount = recordedDays,
+                    streakDays = streak,
                     settings = settings,
                     fastingRangeNumbers = "${formatGlucose(settings.fastingLower, unit)} – ${formatGlucose(settings.fastingUpper, unit)}",
                     postMealRangeNumbers = "${formatGlucose(settings.postMealLower, unit)} – ${formatGlucose(settings.postMealUpper, unit)}",
@@ -142,6 +145,13 @@ class ProfileViewModel @Inject constructor(
 
     fun refreshTimeContext() {
         timeContextFlow.value = ProfileTimeContext()
+    }
+
+    fun updateUnit(unit: GlucoseUnit) {
+        if (uiState.value.unit == unit) return
+        viewModelScope.launch {
+            runCatching { settingsRepository.updateUnit(unit) }
+        }
     }
 
     fun startUpdateCheck() {

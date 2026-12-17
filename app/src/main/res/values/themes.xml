@@ -3,6 +3,6 @@
     <style name="Theme.BlodyBlood" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
     </style>
-    <color name="window_background">#F5F8F8</color>
-    <color name="ic_launcher_background">#00797B</color>
+    <color name="window_background">#F4F5FA</color>
+    <color name="ic_launcher_background">#5B52F0</color>
 </resources>

@@ -1,5 +1,6 @@
 package com.blodyblood.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,13 +21,15 @@ fun BlodyCard(
     contentPadding: Dp = BlodySpacing.CardPadding,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val blodyColors = LocalBlodyColors.current
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = CardShape,
-        color = LocalBlodyColors.current.card,
+        color = blodyColors.card,
         contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, blodyColors.cardBorder),
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+        shadowElevation = if (blodyColors.isDark) 0.dp else 1.dp,
     ) {
         Column(
             modifier = Modifier

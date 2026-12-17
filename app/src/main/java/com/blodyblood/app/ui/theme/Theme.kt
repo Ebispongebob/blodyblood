@@ -16,13 +16,19 @@ object BlodySpacing {
     val CardPadding: Dp = 16.dp
     val ListItemSpacing: Dp = 8.dp
     val MinTouchTarget: Dp = 48.dp
+    val FloatingDockCornerRadius: Dp = 32.dp
+    val FloatingDockBottomClearance: Dp = 104.dp
 }
 
 @Immutable
 data class BlodyExtendedColors(
     val statusPalette: StatusPalette,
     val card: Color,
+    val cardBorder: Color,
     val bottomBar: Color,
+    val keypadContainer: Color,
+    val surfaceVariant: Color,
+    val isDark: Boolean,
 )
 
 val LocalBlodyColors = staticCompositionLocalOf<BlodyExtendedColors> {
@@ -42,14 +48,22 @@ fun BlodyTheme(
     val extendedColors = if (darkTheme) {
         BlodyExtendedColors(
             statusPalette = DarkStatusPalette,
-            card = DarkColorScheme.surfaceContainerLow,
-            bottomBar = DarkColorScheme.surfaceContainerLow,
+            card = DarkColorScheme.surface,
+            cardBorder = DarkColorScheme.outlineVariant,
+            bottomBar = DarkColorScheme.surface,
+            keypadContainer = DarkKeypadContainer,
+            surfaceVariant = DarkColorScheme.surfaceVariant,
+            isDark = true,
         )
     } else {
         BlodyExtendedColors(
             statusPalette = LightStatusPalette,
-            card = LightColorScheme.surfaceContainerLowest,
-            bottomBar = LightColorScheme.surfaceContainerLowest,
+            card = LightColorScheme.surface,
+            cardBorder = LightColorScheme.outlineVariant,
+            bottomBar = LightColorScheme.surface,
+            keypadContainer = LightKeypadContainer,
+            surfaceVariant = LightColorScheme.surfaceVariant,
+            isDark = false,
         )
     }
 

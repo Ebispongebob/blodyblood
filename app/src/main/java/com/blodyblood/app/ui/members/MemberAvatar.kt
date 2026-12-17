@@ -52,12 +52,12 @@ data class MemberColorOption(
 }
 
 val MemberAvatarPalette: List<MemberColorOption> = listOf(
-    MemberColorOption(0, "晨湖青", Color(0xFF00797B), Color(0xFF3E9E9A)),
-    MemberColorOption(1, "晴空蓝", Color(0xFF3B6EA5), Color(0xFF6394C9)),
-    MemberColorOption(2, "暖陶橙", Color(0xFFB56B3D), Color(0xFFD0895D)),
-    MemberColorOption(3, "暮梅粉", Color(0xFFA35776), Color(0xFFC47998)),
-    MemberColorOption(4, "苔藓绿", Color(0xFF4E7D5B), Color(0xFF72A37F)),
-    MemberColorOption(5, "薰衣草紫", Color(0xFF6D5D99), Color(0xFF9384BD)),
+    MemberColorOption(0, "电光靛紫", Color(0xFF5B52F0), Color(0xFF6C63FF)),
+    MemberColorOption(1, "暖珊瑚橙", Color(0xFFFF7052), Color(0xFFFF7E5F)),
+    MemberColorOption(2, "翡翠青绿", Color(0xFF059669), Color(0xFF34D399)),
+    MemberColorOption(3, "晴空天蓝", Color(0xFF0284C7), Color(0xFF38BDF8)),
+    MemberColorOption(4, "琥珀暖金", Color(0xFFD97706), Color(0xFFFBBF24)),
+    MemberColorOption(5, "暮梅绯粉", Color(0xFFC026D3), Color(0xFFE879F9)),
 )
 
 fun memberAvatarColor(index: Int, darkTheme: Boolean): Color =

@@ -43,10 +43,18 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.DinnerDining
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FreeBreakfast
+import androidx.compose.material.icons.outlined.LunchDining
 import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -80,7 +88,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -137,7 +144,8 @@ fun AddRecordScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             MorningLakeTopBar(
-                title = if (state.isEditMode) "${state.memberName} · 编辑记录" else "为 ${state.memberName} 记录",
+                title = if (state.isEditMode) "编辑血糖记录" else "记录血糖",
+                subtitle = state.memberName,
                 canSave = state.canSave,
                 palette = palette,
                 onBack = requestBack,
@@ -178,27 +186,29 @@ fun AddRecordScreen(
             MorningLakeReadingHero(
                 state = state,
                 palette = palette,
+                onUnitSelected = viewModel::onUnitSelected,
+                onRulerValueChange = viewModel::onRulerValueChange,
             )
 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = BlodySpacing.ScreenHorizontal)
-                    .padding(top = 6.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .padding(top = 14.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                PeriodAndTimeSection(
+                PeriodSection(
                     selected = state.period,
-                    measuredAtMillis = state.measuredAtMillis,
                     enabled = state.isInteractive,
                     palette = palette,
                     onSelectPeriod = viewModel::onPeriodSelected,
-                    onChangeMeasuredAt = viewModel::onMeasuredAtChange,
                 )
 
-                HorizontalDivider(
-                    thickness = 0.75.dp,
-                    color = palette.divider,
+                MeasuredTimeCard(
+                    measuredAtMillis = state.measuredAtMillis,
+                    enabled = state.isInteractive,
+                    palette = palette,
+                    onChangeMeasuredAt = viewModel::onMeasuredAtChange,
                 )
 
                 AssociatedTagSection(
@@ -229,6 +239,7 @@ fun AddRecordScreen(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
+            containerColor = palette.cardBg,
             title = { Text(if (state.isEditMode) "放弃本次修改？" else "放弃本次录入？") },
             text = { Text(if (state.isEditMode) "已修改的内容不会保存。" else "已填写的内容不会保存。") },
             confirmButton = {
@@ -245,12 +256,148 @@ fun AddRecordScreen(
 }
 
 @Composable
-private fun PeriodAndTimeSection(
+private fun PeriodSection(
     selected: Period,
-    measuredAtMillis: Long,
     enabled: Boolean,
     palette: MorningLakePalette,
     onSelectPeriod: (Period) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.CalendarToday,
+                contentDescription = null,
+                tint = palette.heroText,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = "测量时段",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = palette.heroText,
+            )
+        }
+
+        val textMeasurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val selectedLabelStyle = MaterialTheme.typography.labelLarge.copy(
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        val maxSelectedPillWidth = remember(selectedLabelStyle, density) {
+            val maxTextPx = Period.entries.maxOf { period ->
+                textMeasurer.measure(
+                    text = period.timeLabel,
+                    style = selectedLabelStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                ).size.width
+            }
+            with(density) { maxTextPx.toDp() } + 30.dp
+        }
+
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val spacing = 8.dp
+            val fourColCellWidth = (maxWidth - spacing * 3) / 4f
+            val columns = if (fourColCellWidth >= maxSelectedPillWidth) 4 else 2
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Period.entries.chunked(columns).forEach { rowPeriods ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing),
+                    ) {
+                        rowPeriods.forEach { period ->
+                            PeriodPill(
+                                period = period,
+                                selected = period == selected,
+                                enabled = enabled,
+                                palette = palette,
+                                onClick = { onSelectPeriod(period) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val Period.iconVector: ImageVector
+    get() = when (this) {
+        Period.FASTING -> Icons.Outlined.WbTwilight
+        Period.AFTER_BREAKFAST -> Icons.Outlined.FreeBreakfast
+        Period.BEFORE_LUNCH -> Icons.Outlined.WbSunny
+        Period.AFTER_LUNCH -> Icons.Outlined.LunchDining
+        Period.BEFORE_DINNER -> Icons.Outlined.Restaurant
+        Period.AFTER_DINNER -> Icons.Outlined.DinnerDining
+        Period.BEDTIME -> Icons.Outlined.Bedtime
+        Period.DAWN -> Icons.Outlined.NightsStay
+    }
+
+@Composable
+private fun PeriodPill(
+    period: Period,
+    selected: Boolean,
+    enabled: Boolean,
+    palette: MorningLakePalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val bgColor = if (selected) palette.selectedPeriodBg else palette.unselectedPillBg
+    val textColor = if (selected) palette.selectedPeriodText else palette.unselectedPillText
+
+    Box(
+        modifier = modifier
+            .defaultMinSize(minHeight = BlodySpacing.MinTouchTarget)
+            .clip(shape)
+            .background(bgColor)
+            .then(
+                if (!selected) Modifier.border(1.dp, palette.cardBorder, shape) else Modifier,
+            )
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .padding(horizontal = 6.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = if (selected) Icons.Filled.Check else period.iconVector,
+                contentDescription = null,
+                tint = if (selected) textColor else palette.accentIcon,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = period.timeLabel,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = textColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MeasuredTimeCard(
+    measuredAtMillis: Long,
+    enabled: Boolean,
+    palette: MorningLakePalette,
     onChangeMeasuredAt: (Long) -> Unit,
 ) {
     val context = LocalContext.current
@@ -287,148 +434,56 @@ private fun PeriodAndTimeSection(
         ).show()
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = "测量时段",
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.heroText,
-            )
-
-            Row(
-                modifier = Modifier
-                    .defaultMinSize(minHeight = BlodySpacing.MinTouchTarget)
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(enabled = enabled, role = Role.Button, onClick = openDateTimePicker)
-                    .padding(horizontal = 6.dp)
-                    .semantics(mergeDescendants = true) {
-                        contentDescription = "测量时间 ${formatMeasuredAt(measuredAtMillis)}，点击修改"
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Schedule,
-                    contentDescription = null,
-                    tint = palette.heroSubText,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = formatMeasuredAt(measuredAtMillis),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = palette.heroSubText,
-                    maxLines = 1,
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = palette.heroSubText,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-
-        val textMeasurer = rememberTextMeasurer()
-        val density = LocalDensity.current
-        val selectedLabelStyle = MaterialTheme.typography.labelLarge.copy(
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        val maxSelectedPillWidth = remember(selectedLabelStyle, density) {
-            val maxTextPx = Period.entries.maxOf { period ->
-                textMeasurer.measure(
-                    text = period.timeLabel,
-                    style = selectedLabelStyle,
-                    maxLines = 1,
-                    softWrap = false,
-                ).size.width
-            }
-            with(density) { maxTextPx.toDp() } + 31.dp
-        }
-
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val spacing = 8.dp
-            val fourColCellWidth = (maxWidth - spacing * 3) / 4f
-            val columns = if (fourColCellWidth >= maxSelectedPillWidth) 4 else 2
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Period.entries.chunked(columns).forEach { rowPeriods ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing),
-                    ) {
-                        rowPeriods.forEach { period ->
-                            PeriodPill(
-                                period = period,
-                                selected = period == selected,
-                                enabled = enabled,
-                                palette = palette,
-                                onClick = { onSelectPeriod(period) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PeriodPill(
-    period: Period,
-    selected: Boolean,
-    enabled: Boolean,
-    palette: MorningLakePalette,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(50)
-    val bgColor = if (selected) palette.selectedPeriodBg else palette.unselectedPillBg
-    val textColor = if (selected) palette.selectedPeriodText else palette.unselectedPillText
-
-    Box(
-        modifier = modifier
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
             .defaultMinSize(minHeight = BlodySpacing.MinTouchTarget)
             .clip(shape)
-            .background(bgColor)
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
-            .padding(horizontal = 6.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
+            .background(palette.cardBg)
+            .border(1.dp, palette.cardBorder, shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = openDateTimePicker)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "测量时间 ${formatMeasuredAt(measuredAtMillis)}，点击修改"
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = textColor,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
+            Icon(
+                imageVector = Icons.Outlined.Schedule,
+                contentDescription = null,
+                tint = palette.heroSubText,
+                modifier = Modifier.size(18.dp),
+            )
             Text(
-                text = period.timeLabel,
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 13.5.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                text = "测量时间",
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = palette.heroText,
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = formatMeasuredAt(measuredAtMillis),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Medium,
                 ),
-                color = textColor,
+                color = palette.heroText,
                 maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = palette.heroSubText,
+                modifier = Modifier.size(18.dp),
             )
         }
     }
@@ -467,22 +522,6 @@ private fun AssociatedTagSection(
     onDetailChange: (RecordTagType, String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = "关联记录",
-                style = MaterialTheme.typography.titleMedium,
-                color = palette.heroText,
-            )
-            Text(
-                text = "选填",
-                style = MaterialTheme.typography.labelMedium,
-                color = palette.heroSubText,
-            )
-        }
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -526,9 +565,9 @@ private fun AssociatedTagSection(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = palette.selectedTagBorder,
-                        unfocusedBorderColor = palette.divider,
-                        focusedContainerColor = palette.pageBackground,
-                        unfocusedContainerColor = palette.unselectedPillBg.copy(alpha = 0.6f),
+                        unfocusedBorderColor = palette.cardBorder,
+                        focusedContainerColor = palette.cardBg,
+                        unfocusedContainerColor = palette.cardBg,
                         focusedTextColor = palette.heroText,
                         unfocusedTextColor = palette.heroText,
                         focusedLabelColor = palette.accentIcon,
@@ -558,26 +597,25 @@ private fun TagChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(14.dp)
-    val bgColor = if (selected) palette.selectedTagBg else palette.unselectedPillBg
-    val textColor = if (selected) palette.selectedTagText else palette.unselectedPillText
-    val iconColor = if (selected) palette.selectedTagBorder else palette.accentIcon
+    val shape = RoundedCornerShape(50)
+    val bgColor = if (selected) palette.selectedTagBg else palette.cardBg
+    val borderColor = if (selected) palette.selectedTagBorder else palette.cardBorder
+    val textColor = if (selected) palette.selectedTagText else palette.heroText
+    val iconColor = if (selected) palette.selectedTagBorder else palette.coral
 
     Row(
         modifier = modifier
             .defaultMinSize(minHeight = BlodySpacing.MinTouchTarget)
             .clip(shape)
             .background(bgColor)
-            .then(
-                if (selected) Modifier.border(1.dp, palette.selectedTagBorder, shape) else Modifier,
-            )
+            .border(1.dp, borderColor, shape)
             .toggleable(
                 value = selected,
                 enabled = enabled,
                 role = Role.Checkbox,
                 onValueChange = { onClick() },
             )
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -585,12 +623,13 @@ private fun TagChip(
             imageVector = type.icon,
             contentDescription = null,
             tint = iconColor,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size(16.dp),
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(5.dp))
         Text(
             text = type.label,
             style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             ),
             color = textColor,
@@ -612,86 +651,81 @@ private fun NoteEntrySection(
     onNoteChange: (String) -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
+    val shape = RoundedCornerShape(14.dp)
 
     if (!expanded) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = BlodySpacing.MinTouchTarget)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(shape)
+                .background(palette.cardBg)
+                .border(1.dp, palette.cardBorder, shape)
                 .clickable(enabled = enabled, role = Role.Button, onClick = onExpand)
-                .padding(horizontal = 4.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
                 imageVector = Icons.Outlined.Edit,
                 contentDescription = null,
-                tint = palette.accentIcon,
-                modifier = Modifier.size(20.dp),
+                tint = palette.heroSubText,
+                modifier = Modifier.size(18.dp),
             )
             Text(
-                text = note.ifBlank { "添加备注..." },
-                style = MaterialTheme.typography.bodyLarge,
+                text = note.ifBlank { "添加备注...（如：晚餐后快走20分钟）" },
+                style = MaterialTheme.typography.bodyMedium,
                 color = if (note.isBlank()) palette.heroSubText else palette.heroText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = palette.heroSubText,
-                modifier = Modifier.size(20.dp),
             )
         }
     } else {
         LaunchedEffect(Unit) {
             focusRequester.requestFocus()
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            OutlinedTextField(
-                value = note,
-                onValueChange = onNoteChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester),
-                enabled = enabled,
-                placeholder = { Text("添加备注...") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = null,
-                        tint = palette.accentIcon,
-                        modifier = Modifier.size(20.dp),
+        OutlinedTextField(
+            value = note,
+            onValueChange = onNoteChange,
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester),
+            enabled = enabled,
+            placeholder = { Text("添加备注...（如：晚餐后快走20分钟）") },
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = null,
+                    tint = palette.accentIcon,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
+            trailingIcon = {
+                TextButton(onClick = onCollapse) {
+                    Text(
+                        text = "完成",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = palette.accentIcon,
                     )
-                },
-                trailingIcon = {
-                    TextButton(onClick = onCollapse) {
-                        Text(
-                            text = "完成",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = palette.accentIcon,
-                        )
-                    }
-                },
-                shape = RoundedCornerShape(14.dp),
-                minLines = 1,
-                maxLines = 3,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onCollapse() }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = palette.selectedTagBorder,
-                    unfocusedBorderColor = palette.divider,
-                    focusedContainerColor = palette.pageBackground,
-                    unfocusedContainerColor = palette.unselectedPillBg.copy(alpha = 0.6f),
-                    focusedTextColor = palette.heroText,
-                    unfocusedTextColor = palette.heroText,
-                    focusedPlaceholderColor = palette.heroSubText,
-                    unfocusedPlaceholderColor = palette.heroSubText,
-                ),
-            )
-        }
+                }
+            },
+            shape = shape,
+            minLines = 1,
+            maxLines = 3,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onCollapse() }),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = palette.selectedTagBorder,
+                unfocusedBorderColor = palette.cardBorder,
+                focusedContainerColor = palette.cardBg,
+                unfocusedContainerColor = palette.cardBg,
+                focusedTextColor = palette.heroText,
+                unfocusedTextColor = palette.heroText,
+                focusedPlaceholderColor = palette.heroSubText,
+                unfocusedPlaceholderColor = palette.heroSubText,
+            ),
+        )
     }
 }
 
@@ -709,53 +743,56 @@ private fun MorningLakeBottomDock(
     onBackspace: () -> Unit,
     onSave: () -> Unit,
 ) {
-    val dockShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(dockShape)
             .background(palette.dockBg)
-            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
     ) {
-        if (showNumberPad) {
-            MorningLakeNumberPad(
-                unit = unit,
-                enabled = keysEnabled,
-                palette = palette,
-                onDigit = onDigit,
-                onDecimal = onDecimal,
-                onBackspace = onBackspace,
-            )
-        }
-
-        Button(
-            onClick = onSave,
-            enabled = enabled,
+        HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = palette.saveEnabledBg,
-                contentColor = palette.saveEnabledText,
-                disabledContainerColor = palette.saveDisabledBg,
-                disabledContentColor = palette.saveDisabledText,
-            ),
-            elevation = ButtonDefaults.buttonElevation(
-                defaultElevation = 0.dp,
-                pressedElevation = 0.dp,
-                disabledElevation = 0.dp,
-            ),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = if (saving) "保存中..." else saveLabel,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
+            if (showNumberPad) {
+                MorningLakeNumberPad(
+                    unit = unit,
+                    enabled = keysEnabled,
+                    palette = palette,
+                    onDigit = onDigit,
+                    onDecimal = onDecimal,
+                    onBackspace = onBackspace,
+                )
+            }
+
+            Button(
+                onClick = onSave,
+                enabled = enabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.saveEnabledBg,
+                    contentColor = palette.saveEnabledText,
+                    disabledContainerColor = palette.saveDisabledBg,
+                    disabledContentColor = palette.saveDisabledText,
                 ),
-            )
+                elevation = ButtonDefaults.buttonElevation(
+                    defaultElevation = 0.dp,
+                    pressedElevation = 0.dp,
+                    disabledElevation = 0.dp,
+                ),
+            ) {
+                Text(
+                    text = if (saving) "保存中..." else saveLabel,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+            }
         }
     }
 }
@@ -769,7 +806,7 @@ private fun MorningLakeNumberPad(
     onDecimal: () -> Unit,
     onBackspace: () -> Unit,
 ) {
-    val keyShape = RoundedCornerShape(14.dp)
+    val keyShape = RoundedCornerShape(12.dp)
     val disabledText = palette.keyText.copy(alpha = 0.38f)
     val rows = listOf(
         listOf("1", "2", "3"),
@@ -777,7 +814,7 @@ private fun MorningLakeNumberPad(
         listOf("7", "8", "9"),
     )
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         rows.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { digit ->
@@ -804,8 +841,9 @@ private fun MorningLakeNumberPad(
                     modifier = Modifier.weight(1f),
                     shape = keyShape,
                     container = Color.Transparent,
-                    borderColor = null,
+                    borderColor = Color.Transparent,
                     contentColor = if (enabled) palette.keyText else disabledText,
+                    contentDescription = "小数点",
                 )
             } else {
                 Spacer(modifier = Modifier.weight(1f))
@@ -825,20 +863,17 @@ private fun MorningLakeNumberPad(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(50.dp)
+                    .height(BlodySpacing.MinTouchTarget)
                     .clip(keyShape)
-                    .semantics {
-                        contentDescription = "退格删除"
-                        role = Role.Button
-                    }
-                    .clickable(enabled = enabled, role = Role.Button, onClick = onBackspace),
+                    .clickable(enabled = enabled, role = Role.Button, onClick = onBackspace)
+                    .semantics { contentDescription = "退格删除" },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.Backspace,
                     contentDescription = null,
                     tint = if (enabled) palette.keyText else disabledText,
-                    modifier = Modifier.size(23.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
         }
@@ -853,28 +888,26 @@ private fun NumPadKey(
     modifier: Modifier = Modifier,
     shape: Shape,
     container: Color,
-    borderColor: Color?,
+    borderColor: Color,
     contentColor: Color,
+    contentDescription: String = label,
 ) {
     Box(
         modifier = modifier
-            .height(50.dp)
+            .height(BlodySpacing.MinTouchTarget)
             .clip(shape)
             .background(container)
             .then(
-                if (borderColor != null) Modifier.border(0.75.dp, borderColor, shape) else Modifier,
+                if (borderColor != Color.Transparent) Modifier.border(0.75.dp, borderColor, shape) else Modifier,
             )
-            .semantics {
-                role = Role.Button
-                contentDescription = if (label == ".") "小数点" else "数字 $label"
-            }
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.titleLarge.copy(
-                fontSize = 22.sp,
+                fontSize = 21.sp,
                 fontWeight = FontWeight.Medium,
                 fontFeatureSettings = "tnum",
             ),

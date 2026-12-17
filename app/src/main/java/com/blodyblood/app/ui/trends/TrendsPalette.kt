@@ -10,11 +10,13 @@ data class TrendsPalette(
     val skyTop: Color,
     val pageBackground: Color,
     val card: Color,
+    val cardBorder: Color,
     val pad: Color,
     val ink: Color,
     val secondary: Color,
     val teal: Color,
     val onTeal: Color,
+    val coral: Color,
     val active: Color,
     val line: Color,
     val band: Color,
@@ -25,37 +27,22 @@ data class TrendsPalette(
 fun rememberTrendsPalette(
     darkTheme: Boolean = isSystemInDarkTheme(),
 ): TrendsPalette {
-    val pageBg = MaterialTheme.colorScheme.background
-    val cardBg = LocalBlodyColors.current.card
-    return if (darkTheme) {
-        TrendsPalette(
-            skyTop = Color(0xFF1B3E3B),
-            pageBackground = pageBg,
-            card = cardBg,
-            pad = Color(0xFF0E1C1A),
-            ink = Color(0xFFE4F3EF),
-            secondary = Color(0xFFACC4BF),
-            teal = Color(0xFF81DFCA),
-            onTeal = Color(0xFF07382F),
-            active = Color(0xFF204B43),
-            line = Color(0xFF2E4440),
-            band = Color(0xFF235045),
-            ok = Color(0xFF9BE4BC),
-        )
-    } else {
-        TrendsPalette(
-            skyTop = Color(0xFFE1F3F0),
-            pageBackground = pageBg,
-            card = cardBg,
-            pad = Color(0xFFE7EFED),
-            ink = Color(0xFF173733),
-            secondary = Color(0xFF526E6A),
-            teal = Color(0xFF006D61),
-            onTeal = Color(0xFFFFFFFF),
-            active = Color(0xFFD5F1E9),
-            line = Color(0xFFE5ECEA),
-            band = Color(0xFFD6F0E6),
-            ok = Color(0xFF146744),
-        )
-    }
+    val scheme = MaterialTheme.colorScheme
+    val blody = LocalBlodyColors.current
+    return TrendsPalette(
+        skyTop = scheme.background,
+        pageBackground = scheme.background,
+        card = blody.card,
+        cardBorder = blody.cardBorder,
+        pad = blody.keypadContainer,
+        ink = scheme.onSurface,
+        secondary = scheme.onSurfaceVariant,
+        teal = scheme.primary,
+        onTeal = scheme.onPrimary,
+        coral = scheme.secondary,
+        active = scheme.primaryContainer,
+        line = scheme.outlineVariant,
+        band = if (darkTheme) Color(0x336C63FF) else Color(0x1F5B52F0),
+        ok = blody.statusPalette.normal.text,
+    )
 }

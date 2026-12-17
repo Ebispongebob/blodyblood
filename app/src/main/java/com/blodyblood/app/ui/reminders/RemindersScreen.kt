@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Vaccines
@@ -71,8 +73,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -94,6 +100,7 @@ import com.blodyblood.app.data.model.Reminder
 import com.blodyblood.app.data.model.ReminderType
 import com.blodyblood.app.data.model.RepeatMask
 import com.blodyblood.app.data.repository.POST_MEAL_PERIODS
+import com.blodyblood.app.data.repository.POST_MEAL_DURATION_MILLIS
 import com.blodyblood.app.data.repository.PostMealTimerState
 import com.blodyblood.app.data.repository.PostMealTimerStatus
 import com.blodyblood.app.reminder.ReminderPermissionHelper
@@ -195,22 +202,46 @@ fun RemindersScreen(
                 },
             )
         },
-        bottomBar = {
-            RemindersBottomAddBar(
-                palette = palette,
-                onAddClick = onCreateReminder,
-            )
+        floatingActionButton = {
+            Button(
+                onClick = onCreateReminder,
+                shape = RoundedCornerShape(28.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                modifier = Modifier
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .defaultMinSize(minHeight = 52.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "添加提醒",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                )
+            }
         },
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .windowInsetsPadding(WindowInsets.navigationBars),
             contentPadding = PaddingValues(
                 start = BlodySpacing.ScreenHorizontal,
                 end = BlodySpacing.ScreenHorizontal,
-                top = 6.dp,
-                bottom = 12.dp,
+                top = 8.dp,
+                bottom = 96.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(BlodySpacing.CardSpacing),
         ) {
@@ -270,8 +301,11 @@ fun RemindersScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "定时提醒",
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                        text = "每日计划",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
                         color = palette.primaryText,
                     )
                     Text(
@@ -495,50 +529,9 @@ private fun RemindersTopBar(
             modifier = Modifier.size(BlodySpacing.MinTouchTarget),
         ) {
             Icon(
-                imageVector = Icons.Outlined.Tune,
+                imageVector = Icons.Outlined.Settings,
                 contentDescription = "提醒设置",
-                tint = scheme.primary,
-            )
-        }
-    }
-}
-
-@Composable
-private fun RemindersBottomAddBar(
-    palette: ReminderPalette,
-    onAddClick: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(palette.pageBackground)
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = BlodySpacing.ScreenHorizontal, vertical = 12.dp),
-        contentAlignment = Alignment.CenterEnd,
-    ) {
-        Button(
-            onClick = onAddClick,
-            shape = RoundedCornerShape(28.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = scheme.primary,
-                contentColor = scheme.onPrimary,
-            ),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-            modifier = Modifier.defaultMinSize(minHeight = BlodySpacing.MinTouchTarget),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = "添加提醒",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
+                tint = palette.primaryText,
             )
         }
     }
@@ -562,8 +555,51 @@ private fun PostMealTimerCard(
     onDismissDueClick: () -> Unit,
     onRecordDueClick: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
     val fontScale = LocalDensity.current.fontScale
+    val otherMemberTimerActive = timerState.isActive && !isOwnedByActiveMember
+    val ownerDisplayName = timerOwnerName ?: activeMemberName
+
+    val remaining = if (timerState.status == PostMealTimerStatus.RUNNING) {
+        timerState.remainingMillis(
+            nowWallMillis = nowWallMillis,
+            nowElapsedRealtime = nowElapsedRealtime,
+            currentBootCount = currentBootCount,
+        )
+    } else {
+        0L
+    }
+    val displayMillis = if (timerState.status == PostMealTimerStatus.IDLE) POST_MEAL_DURATION_MILLIS else remaining
+    val ringProgress = (displayMillis.toFloat() / POST_MEAL_DURATION_MILLIS).coerceIn(0f, 1f)
+    val ringText = ReminderTimeCalculator.formatCountdown(displayMillis)
+
+    val title = when {
+        otherMemberTimerActive && timerState.status == PostMealTimerStatus.DUE ->
+            "${timerOwnerName ?: "其他成员"} 的餐后测量时间到了"
+        otherMemberTimerActive ->
+            "${timerOwnerName ?: "其他成员"} 的餐后计时进行中"
+        timerState.status == PostMealTimerStatus.IDLE -> "餐后测糖倒计时"
+        timerState.status == PostMealTimerStatus.RUNNING ->
+            "$ownerDisplayName · ${timerState.period?.timeLabel.orEmpty()}计时中"
+        else -> "$ownerDisplayName · ${timerState.period?.timeLabel.orEmpty()}时间到了"
+    }
+    val subtitle = when {
+        otherMemberTimerActive ->
+            "同时仅支持一个餐后计时，切换至「${timerOwnerName ?: "该成员"}」可查看或处理"
+        timerState.status == PostMealTimerStatus.IDLE ->
+            "吃第一口饭时点击计时（餐后 2 小时）"
+        timerState.status == PostMealTimerStatus.RUNNING -> {
+            val effectiveDue = timerState.effectiveDueWallMillis(
+                nowWallMillis = nowWallMillis,
+                nowElapsedRealtime = nowElapsedRealtime,
+                currentBootCount = currentBootCount,
+            )
+            ReminderTimeCalculator.formatDueTimeHint(
+                dueWallMillis = effectiveDue,
+                nowWallMillis = nowWallMillis,
+            )
+        }
+        else -> "可以记录这次测量了"
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -579,85 +615,79 @@ private fun PostMealTimerCard(
                         colors = listOf(palette.timerCardStart, palette.timerCardEnd),
                     ),
                 )
-                .padding(18.dp),
+                .padding(16.dp),
         ) {
             val narrowOrBig = maxWidth < 310.dp || fontScale >= 1.3f
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     if (!narrowOrBig) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(CircleShape)
-                                .background(palette.timerIconBg),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Timer,
-                                contentDescription = null,
-                                tint = scheme.primary,
-                                modifier = Modifier.size(23.dp),
-                            )
-                        }
+                        CountdownRingBadge(
+                            progress = ringProgress,
+                            text = ringText,
+                            coral = palette.coral,
+                            trackColor = palette.divider,
+                            textColor = palette.primaryText,
+                        )
                     }
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        val otherMemberTimerActive = timerState.isActive && !isOwnedByActiveMember
-                        val ownerDisplayName = timerOwnerName ?: activeMemberName
-                        val title = when {
-                            otherMemberTimerActive && timerState.status == PostMealTimerStatus.DUE ->
-                                "${timerOwnerName ?: "其他成员"} 的餐后测量时间到了"
-                            otherMemberTimerActive ->
-                                "${timerOwnerName ?: "其他成员"} 的餐后计时进行中"
-                            timerState.status == PostMealTimerStatus.IDLE -> "餐后 2 小时倒计时"
-                            timerState.status == PostMealTimerStatus.RUNNING ->
-                                "$ownerDisplayName · ${timerState.period?.timeLabel.orEmpty()}测量提醒"
-                            else -> "$ownerDisplayName · ${timerState.period?.timeLabel.orEmpty()}测量时间到了"
-                        }
-                        val subtitle = when {
-                            otherMemberTimerActive ->
-                                "同时仅支持一个餐后计时，切换至「${timerOwnerName ?: "该成员"}」可查看或处理"
-                            timerState.status == PostMealTimerStatus.IDLE ->
-                                "为 $activeMemberName 吃第一口饭时开始计时"
-                            timerState.status == PostMealTimerStatus.RUNNING -> {
-                                val effectiveDue = timerState.effectiveDueWallMillis(
-                                    nowWallMillis = nowWallMillis,
-                                    nowElapsedRealtime = nowElapsedRealtime,
-                                    currentBootCount = currentBootCount,
-                                )
-                                ReminderTimeCalculator.formatDueTimeHint(
-                                    dueWallMillis = effectiveDue,
-                                    nowWallMillis = nowWallMillis,
-                                )
-                            }
-                            else -> "可以记录这次测量了"
-                        }
                         Text(
                             text = title,
-                            style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
                             color = palette.primaryText,
                         )
                         Text(
                             text = subtitle,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 13.sp,
+                                fontFeatureSettings = "tnum",
+                            ),
                             color = palette.secondaryText,
                         )
+
+                        if (timerState.status == PostMealTimerStatus.IDLE && !otherMemberTimerActive) {
+                            Spacer(Modifier.height(2.dp))
+                            Button(
+                                onClick = onStartClick,
+                                enabled = !busy,
+                                shape = RoundedCornerShape(24.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.coral,
+                                    contentColor = palette.onCoral,
+                                ),
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                                modifier = Modifier.defaultMinSize(minHeight = 44.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Timer,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "开始计时",
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                )
+                            }
+                        }
                     }
                 }
 
-                if (timerState.isActive && !isOwnedByActiveMember) {
-                    val remaining = timerState.remainingMillis(
-                        nowWallMillis = nowWallMillis,
-                        nowElapsedRealtime = nowElapsedRealtime,
-                        currentBootCount = currentBootCount,
-                    )
+                if (otherMemberTimerActive) {
                     val statusHint = if (timerState.status == PostMealTimerStatus.DUE) {
                         "${timerState.period?.timeLabel.orEmpty()} · 已到测量时间"
                     } else {
@@ -669,53 +699,22 @@ private fun PostMealTimerCard(
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum",
                         ),
-                        color = scheme.primary,
+                        color = palette.coral,
                     )
                 } else when (timerState.status) {
-                    PostMealTimerStatus.IDLE -> {
-                        Button(
-                            onClick = onStartClick,
-                            enabled = !busy,
-                            shape = RoundedCornerShape(28.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = scheme.primary,
-                                contentColor = scheme.onPrimary,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .defaultMinSize(minHeight = BlodySpacing.MinTouchTarget),
-                        ) {
+                    PostMealTimerStatus.IDLE -> Unit
+                    PostMealTimerStatus.RUNNING -> {
+                        if (narrowOrBig) {
                             Text(
-                                text = "开始计时",
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                text = ringText,
+                                style = MaterialTheme.typography.headlineMedium.copy(
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum",
                                 ),
+                                color = palette.coral,
                             )
                         }
-                    }
-
-                    PostMealTimerStatus.RUNNING -> {
-                        val remaining = timerState.remainingMillis(
-                            nowWallMillis = nowWallMillis,
-                            nowElapsedRealtime = nowElapsedRealtime,
-                            currentBootCount = currentBootCount,
-                        )
-                        val countdownText = ReminderTimeCalculator.formatCountdown(remaining)
-                        Text(
-                            text = countdownText,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontSize = if (narrowOrBig) 30.sp else 36.sp,
-                                lineHeight = if (narrowOrBig) 38.sp else 44.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = scheme.primary,
-                            modifier = Modifier.semantics {
-                                contentDescription = "剩余时间 $countdownText"
-                            },
-                        )
-
                         TimerActionPair(
                             stacked = narrowOrBig,
                             secondaryLabel = "取消计时",
@@ -726,7 +725,6 @@ private fun PostMealTimerCard(
                             onPrimaryClick = onCompleteEarlyClick,
                         )
                     }
-
                     PostMealTimerStatus.DUE -> {
                         TimerActionPair(
                             stacked = narrowOrBig,
@@ -740,6 +738,65 @@ private fun PostMealTimerCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CountdownRingBadge(
+    progress: Float,
+    text: String,
+    coral: Color,
+    trackColor: Color,
+    textColor: Color,
+) {
+    Box(
+        modifier = Modifier.size(92.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stroke = 6.5.dp.toPx()
+            val inset = stroke / 2f
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            drawArc(
+                color = trackColor.copy(alpha = 0.6f),
+                startAngle = 0f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            drawArc(
+                color = coral,
+                startAngle = -90f,
+                sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Timer,
+                contentDescription = null,
+                tint = coral,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = if (text.length > 5) 14.sp else 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum",
+                ),
+                color = textColor,
+                maxLines = 1,
+            )
         }
     }
 }

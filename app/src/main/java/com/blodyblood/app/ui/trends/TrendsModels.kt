@@ -104,6 +104,8 @@ data class TrendPeriodSummary(
     val count: Int,
     val formattedAvg: String,
     val tirPercentRounded: Int,
+    val highPercentRounded: Int,
+    val lowPercentRounded: Int,
     val inRangeCount: Int,
     val tirTargetMet: Boolean,
     val stabilityText: String,
@@ -111,6 +113,10 @@ data class TrendPeriodSummary(
     val formattedRange: String,
     val formattedStdDev: String,
     val maxValueMmol: Double,
+    val formattedMax: String,
+    val maxTimeText: String,
+    val formattedMin: String,
+    val minTimeText: String,
 )
 
 data class TrendsUiState(
@@ -245,7 +251,10 @@ internal fun buildPeriodAnalytics(
         postMealUpper = settings.postMealUpper,
     )
 
-    val inRangeCount = currentRecordsAsc.count { record ->
+    var inRangeCount = 0
+    var highCount = 0
+    var lowCount = 0
+    currentRecordsAsc.forEach { record ->
         val range = targetRangeFor(
             record.period,
             settings.fastingLower,
@@ -253,9 +262,17 @@ internal fun buildPeriodAnalytics(
             settings.postMealLower,
             settings.postMealUpper,
         )
-        classifyGlucose(record.valueMmol, range.start, range.endInclusive) == GlucoseStatus.NORMAL
+        when (classifyGlucose(record.valueMmol, range.start, range.endInclusive)) {
+            GlucoseStatus.NORMAL -> inRangeCount++
+            GlucoseStatus.HIGH, GlucoseStatus.CRITICAL -> highCount++
+            GlucoseStatus.LOW -> lowCount++
+        }
     }
+    val totalCount = currentRecordsAsc.size.coerceAtLeast(1)
     val rawTir = currentStats.tirPercent ?: 0.0
+    val tirRounded = rawTir.roundToInt()
+    val lowRounded = if (highCount == 0) 100 - tirRounded else ((lowCount * 100.0) / totalCount).roundToInt().coerceAtMost(100 - tirRounded)
+    val highRounded = (100 - tirRounded - lowRounded).coerceAtLeast(0)
     val tirMet = rawTir > 80.0
 
     val stabilityText = when {
@@ -277,10 +294,18 @@ internal fun buildPeriodAnalytics(
     val maxMmol = currentStats.maxMmol ?: 0.0
     val sdMmol = currentStats.stdDevMmol ?: 0.0
 
+    val zoneId = ZoneId.systemDefault()
+    val maxRec = currentRecordsAsc.maxByOrNull { it.valueMmol }
+    val minRec = currentRecordsAsc.minByOrNull { it.valueMmol }
+    val maxTimeText = maxRec?.let { formatExtremeTimestamp(it.measuredAt, zoneId) }.orEmpty()
+    val minTimeText = minRec?.let { formatExtremeTimestamp(it.measuredAt, zoneId) }.orEmpty()
+
     val summary = TrendPeriodSummary(
         count = currentStats.count,
         formattedAvg = formatGlucose(avgMmol, unit),
-        tirPercentRounded = rawTir.roundToInt(),
+        tirPercentRounded = tirRounded,
+        highPercentRounded = highRounded,
+        lowPercentRounded = lowRounded,
         inRangeCount = inRangeCount,
         tirTargetMet = tirMet,
         stabilityText = stabilityText,
@@ -290,6 +315,10 @@ internal fun buildPeriodAnalytics(
         formattedRange = "${formatGlucose(minMmol, unit)}–${formatGlucose(maxMmol, unit)}",
         formattedStdDev = formatGlucose(sdMmol, unit),
         maxValueMmol = maxMmol,
+        formattedMax = formatGlucose(maxMmol, unit),
+        maxTimeText = maxTimeText,
+        formattedMin = formatGlucose(minMmol, unit),
+        minTimeText = minTimeText,
     )
 
     val scaleMax = max(maxMmol, max(settings.fastingUpper, settings.postMealUpper)).coerceAtLeast(1.0)
@@ -327,4 +356,10 @@ internal fun buildPeriodAnalytics(
     }
 
     return summary to periodRows
+}
+
+private fun formatExtremeTimestamp(measuredAt: Long, zoneId: ZoneId): String {
+    val zoned = Instant.ofEpochMilli(measuredAt).atZone(zoneId)
+    val clock = formatClockText(zoned)
+    return "${zoned.monthValue}/${zoned.dayOfMonth} $clock"
 }

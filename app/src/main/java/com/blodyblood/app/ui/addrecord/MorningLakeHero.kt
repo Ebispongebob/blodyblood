@@ -2,14 +2,18 @@ package com.blodyblood.app.ui.addrecord
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,43 +23,53 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.blodyblood.app.data.model.GlucoseUnit
 import com.blodyblood.app.domain.GlucoseStatus
-import com.blodyblood.app.ui.components.MorningLakeSceneryColors
+import com.blodyblood.app.domain.GlucoseThresholds
+import com.blodyblood.app.ui.components.BlodyCard
 import com.blodyblood.app.ui.components.StatusChip
-import com.blodyblood.app.ui.components.drawMorningLakeScenery
+import com.blodyblood.app.ui.theme.BlodySpacing
 import com.blodyblood.app.ui.theme.KeyReadingTextStyle
 import com.blodyblood.app.ui.theme.LocalBlodyColors
 import com.blodyblood.app.ui.theme.StatusKind
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
 internal data class MorningLakePalette(
-    val skyTop: Color,
-    val skyBottom: Color,
     val pageBackground: Color,
-    val sun: Color,
-    val sunGlow: Color,
-    val farHill: Color,
-    val midHill: Color,
-    val nearShore: Color,
-    val pine: Color,
-    val bird: Color,
-    val waterLine: Color,
+    val cardBg: Color,
+    val cardBorder: Color,
     val heroText: Color,
     val heroSubText: Color,
     val emptyPillBg: Color,
@@ -70,6 +84,7 @@ internal data class MorningLakePalette(
     val selectedTagBorder: Color,
     val selectedTagText: Color,
     val accentIcon: Color,
+    val coral: Color,
     val divider: Color,
     val dockBg: Color,
     val keyBg: Color,
@@ -79,153 +94,140 @@ internal data class MorningLakePalette(
     val saveEnabledText: Color,
     val saveDisabledBg: Color,
     val saveDisabledText: Color,
+    val isDark: Boolean,
 )
 
 @Composable
 internal fun rememberMorningLakePalette(
     darkTheme: Boolean = isSystemInDarkTheme(),
-): MorningLakePalette = if (darkTheme) {
-    MorningLakePalette(
-        skyTop = Color(0xFF132A27),
-        skyBottom = Color(0xFF193531),
-        pageBackground = Color(0xFF111A19),
-        sun = Color(0xFFF6D49A),
-        sunGlow = Color(0x33F6D49A),
-        farHill = Color(0xFF1C3B36),
-        midHill = Color(0xFF234943),
-        nearShore = Color(0xFF2D5D55),
-        pine = Color(0xFF3A736A),
-        bird = Color(0xFF5A9A8F),
-        waterLine = Color(0xFF336159),
-        heroText = Color(0xFFEAF2F0),
-        heroSubText = Color(0xFFA8BEBA),
-        emptyPillBg = Color(0xCC162624),
-        emptyPillText = Color(0xFFC2D4D1),
-        errorPillBg = Color(0xFFF7DFDC),
-        errorPillText = Color(0xFFA6261E),
-        unselectedPillBg = Color(0xFF1C2A28),
-        unselectedPillText = Color(0xFFD5E3E0),
-        selectedPeriodBg = Color(0xFF79DFCA),
-        selectedPeriodText = Color(0xFF062A26),
-        selectedTagBg = Color(0xFF153A35),
-        selectedTagBorder = Color(0xFF79DFCA),
-        selectedTagText = Color(0xFF9CECE0),
-        accentIcon = Color(0xFF79DFCA),
-        divider = Color(0xFF223330),
-        dockBg = Color(0xFF14211F),
-        keyBg = Color(0xFF1F302D),
-        keyBorder = Color(0xFF2A3E3A),
-        keyText = Color(0xFFEAF2F0),
-        saveEnabledBg = Color(0xFF79DFCA),
-        saveEnabledText = Color(0xFF062A26),
-        saveDisabledBg = Color(0xFF233633),
-        saveDisabledText = Color(0xFF839C97),
-    )
-} else {
-    MorningLakePalette(
-        skyTop = Color(0xFFE8F4F2),
-        skyBottom = Color(0xFFF2F9F8),
-        pageBackground = Color(0xFFFFFFFF),
-        sun = Color(0xFFF7C780),
-        sunGlow = Color(0x40F7C780),
-        farHill = Color(0xFFC8E4DE),
-        midHill = Color(0xFFA6D2CA),
-        nearShore = Color(0xFF79B7AE),
-        pine = Color(0xFF5D9E95),
-        bird = Color(0xFF5C9C93),
-        waterLine = Color(0xFFB3D8D1),
-        heroText = Color(0xFF122B28),
-        heroSubText = Color(0xFF556E6B),
-        emptyPillBg = Color(0xDDE4F0EE),
-        emptyPillText = Color(0xFF47625F),
-        errorPillBg = Color(0xFFFCE9E7),
-        errorPillText = Color(0xFFB3261E),
-        unselectedPillBg = Color(0xFFF2F6F5),
-        unselectedPillText = Color(0xFF243937),
-        selectedPeriodBg = Color(0xFF00736D),
-        selectedPeriodText = Color(0xFFFFFFFF),
-        selectedTagBg = Color(0xFFE0F3EF),
-        selectedTagBorder = Color(0xFF00736D),
-        selectedTagText = Color(0xFF005C57),
-        accentIcon = Color(0xFF00736D),
-        divider = Color(0xFFE6EEEC),
-        dockBg = Color(0xFFEBF2F1),
-        keyBg = Color(0xFFFFFFFF),
-        keyBorder = Color(0xFFDCE7E5),
-        keyText = Color(0xFF122B28),
-        saveEnabledBg = Color(0xFF00736D),
-        saveEnabledText = Color(0xFFFFFFFF),
-        saveDisabledBg = Color(0xFFD1DFDD),
-        saveDisabledText = Color(0xFF778F8C),
+): MorningLakePalette {
+    val scheme = MaterialTheme.colorScheme
+    val blody = LocalBlodyColors.current
+    return MorningLakePalette(
+        pageBackground = scheme.background,
+        cardBg = blody.card,
+        cardBorder = blody.cardBorder,
+        heroText = scheme.onSurface,
+        heroSubText = scheme.onSurfaceVariant,
+        emptyPillBg = blody.surfaceVariant,
+        emptyPillText = scheme.onSurfaceVariant,
+        errorPillBg = blody.statusPalette.critical.container,
+        errorPillText = blody.statusPalette.critical.text,
+        unselectedPillBg = blody.card,
+        unselectedPillText = scheme.onSurface,
+        selectedPeriodBg = scheme.primary,
+        selectedPeriodText = scheme.onPrimary,
+        selectedTagBg = scheme.primaryContainer,
+        selectedTagBorder = scheme.primary,
+        selectedTagText = scheme.primary,
+        accentIcon = scheme.primary,
+        coral = scheme.secondary,
+        divider = scheme.outlineVariant,
+        dockBg = blody.keypadContainer,
+        keyBg = if (darkTheme) Color(0xFF232838) else Color(0xFFFFFFFF),
+        keyBorder = scheme.outlineVariant,
+        keyText = scheme.onSurface,
+        saveEnabledBg = scheme.primary,
+        saveEnabledText = scheme.onPrimary,
+        saveDisabledBg = if (darkTheme) Color(0xFF232838) else Color(0xFFDDE0EC),
+        saveDisabledText = scheme.onSurfaceVariant.copy(alpha = 0.6f),
+        isDark = darkTheme,
     )
 }
 
 @Composable
 internal fun MorningLakeTopBar(
     title: String = "记录血糖",
+    subtitle: String? = null,
     canSave: Boolean,
     palette: MorningLakePalette,
     onBack: () -> Unit,
     onSave: () -> Unit,
 ) {
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(palette.skyTop)
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .height(56.dp)
-            .padding(horizontal = 4.dp),
+            .background(palette.cardBg)
+            .windowInsetsPadding(WindowInsets.statusBars),
     ) {
-        IconButton(
-            onClick = onBack,
+        Box(
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .size(48.dp),
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 4.dp),
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "返回",
-                tint = palette.heroText,
-            )
-        }
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .size(48.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "返回",
+                    tint = palette.heroText,
+                )
+            }
 
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-            ),
-            color = palette.heroText,
-            modifier = Modifier.align(Alignment.Center),
-        )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 64.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = palette.heroText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.heroSubText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
 
-        TextButton(
-            onClick = onSave,
-            enabled = canSave,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .height(48.dp),
-        ) {
-            Text(
-                text = "保存",
-                style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = if (canSave) {
-                    palette.accentIcon
-                } else {
-                    palette.heroSubText.copy(alpha = 0.55f)
-                },
-            )
+            TextButton(
+                onClick = onSave,
+                enabled = canSave,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .height(48.dp),
+            ) {
+                Text(
+                    text = "保存",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = if (canSave) {
+                        palette.coral
+                    } else {
+                        palette.heroSubText.copy(alpha = 0.45f)
+                    },
+                )
+            }
         }
+        HorizontalDivider(thickness = 0.75.dp, color = palette.divider)
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MorningLakeReadingHero(
     state: AddRecordUiState,
     palette: MorningLakePalette,
+    onUnitSelected: (GlucoseUnit) -> Unit,
+    onRulerValueChange: (Double) -> Unit,
 ) {
     val statusPalette = LocalBlodyColors.current.statusPalette
     val status = state.status
@@ -238,80 +240,84 @@ internal fun MorningLakeReadingHero(
         else -> palette.heroText
     }
 
-    Box(
+    BlodyCard(
         modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(palette.skyTop, palette.skyBottom, palette.pageBackground),
-                ),
-            ),
+            .padding(horizontal = BlodySpacing.ScreenHorizontal)
+            .padding(top = 12.dp),
+        contentPadding = 16.dp,
     ) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .matchParentSize(),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            drawMorningLakeScene(palette)
+            Text(
+                modifier = Modifier.weight(1f),
+                text = "当前血糖 (${state.unit.symbol})",
+                style = MaterialTheme.typography.bodyMedium,
+                color = palette.heroSubText,
+            )
+
+            UnitSegmentedToggle(
+                selected = state.unit,
+                enabled = state.isInteractive,
+                palette = palette,
+                onSelect = onUnitSelected,
+            )
         }
 
-        Column(
+        Spacer(Modifier.height(10.dp))
+
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 14.dp, bottom = 28.dp, start = 20.dp, end = 20.dp)
-                .semantics(mergeDescendants = true) {},
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .semantics(mergeDescendants = true) {
+                    contentDescription = if (state.isEmpty) {
+                        "当前血糖 未输入 ${state.unit.symbol}"
+                    } else {
+                        "当前血糖 $displayValue ${state.unit.symbol}"
+                    }
+                },
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
                     text = displayValue,
-                    style = KeyReadingTextStyle.copy(
-                        fontSize = 46.sp,
-                        lineHeight = 52.sp,
-                    ),
+                    style = KeyReadingTextStyle,
                     color = displayColor,
-                    modifier = Modifier.semantics {
-                        contentDescription = if (state.isEmpty) {
-                            "当前血糖 未输入 ${state.unit.symbol}"
-                        } else {
-                            "当前血糖 $displayValue ${state.unit.symbol}"
-                        }
-                    },
                 )
                 Text(
                     text = state.unit.symbol,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
                     ),
                     color = palette.heroSubText,
-                    modifier = Modifier.padding(bottom = 8.dp),
+                    modifier = Modifier.padding(bottom = 7.dp),
                 )
             }
 
             when {
                 kind != null -> {
+                    val label = if (kind == StatusKind.NORMAL) "正常范围" else kind.label
                     StatusChip(
                         kind = kind,
-                        text = kind.label,
-                        showDot = true,
+                        text = label,
+                        useCheckIconForNormal = true,
                     )
                 }
                 state.isEmpty -> {
                     Text(
-                        text = "请输入血糖值",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
+                        text = "待输入",
+                        style = MaterialTheme.typography.labelMedium,
                         color = palette.emptyPillText,
                         modifier = Modifier
                             .background(palette.emptyPillBg, RoundedCornerShape(50))
-                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
                 else -> {
@@ -319,36 +325,212 @@ internal fun MorningLakeReadingHero(
                     Text(
                         text = message,
                         style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                         ),
                         color = palette.errorPillText,
-                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .background(palette.errorPillBg, RoundedCornerShape(50))
-                            .padding(horizontal = 14.dp, vertical = 5.dp)
-                            .semantics { contentDescription = "输入校验：$message" },
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+
+        Text(
+            text = state.targetRangeHint,
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = palette.heroSubText,
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        GlucoseScaleRuler(
+            currentValue = state.inputValue,
+            unit = state.unit,
+            enabled = state.isInteractive,
+            palette = palette,
+            onValueChange = onRulerValueChange,
+        )
+    }
+}
+
+@Composable
+private fun UnitSegmentedToggle(
+    selected: GlucoseUnit,
+    enabled: Boolean,
+    palette: MorningLakePalette,
+    onSelect: (GlucoseUnit) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(palette.dockBg)
+            .padding(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        GlucoseUnit.entries.forEach { unit ->
+            val isSelected = unit == selected
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (isSelected) palette.cardBg else Color.Transparent)
+                    .clickable(enabled = enabled, role = Role.Tab) { onSelect(unit) }
+                    .semantics { this.selected = isSelected }
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = unit.symbol,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    ),
+                    color = if (isSelected) palette.heroText else palette.heroSubText,
+                    maxLines = 1,
+                )
             }
         }
     }
 }
 
-private fun DrawScope.drawMorningLakeScene(palette: MorningLakePalette) {
-    drawMorningLakeScenery(
-        MorningLakeSceneryColors(
-            fadeTarget = palette.pageBackground,
-            sun = palette.sun,
-            sunGlow = palette.sunGlow,
-            farHill = palette.farHill,
-            midHill = palette.midHill,
-            nearShore = palette.nearShore,
-            pine = palette.pine,
-            bird = palette.bird,
-            waterLine = palette.waterLine,
-        ),
-    )
+@Composable
+private fun GlucoseScaleRuler(
+    currentValue: Double?,
+    unit: GlucoseUnit,
+    enabled: Boolean,
+    palette: MorningLakePalette,
+    onValueChange: (Double) -> Unit,
+) {
+    val defaultVal = if (unit == GlucoseUnit.MMOL) 6.0 else 108.0
+    val minVal = if (unit == GlucoseUnit.MMOL) GlucoseThresholds.VALID_MIN_MMOL else GlucoseThresholds.VALID_MIN_MGDL.toDouble()
+    val maxVal = if (unit == GlucoseUnit.MMOL) GlucoseThresholds.VALID_MAX_MMOL else GlucoseThresholds.VALID_MAX_MGDL.toDouble()
+    val step = if (unit == GlucoseUnit.MMOL) 0.1 else 1.0
+    val majorStep = if (unit == GlucoseUnit.MMOL) 10 else 20 // in steps
+    val midStep = if (unit == GlucoseUnit.MMOL) 5 else 10
+
+    val centerValue = (currentValue ?: defaultVal).coerceIn(minVal, maxVal)
+    val currentCenter by rememberUpdatedState(centerValue)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+
+    val textMeasurer = rememberTextMeasurer()
+    val labelStyle = remember(palette.heroSubText) {
+        TextStyle(
+            fontSize = 11.sp,
+            color = palette.heroSubText,
+            fontFeatureSettings = "tnum",
+        )
+    }
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .semantics {
+                contentDescription = "血糖刻度尺，左右拖动可调节血糖值"
+            }
+            .pointerInput(unit, enabled) {
+                if (!enabled) return@pointerInput
+                val pxPerStep = if (unit == GlucoseUnit.MMOL) 7.dp.toPx() else 4.dp.toPx()
+                var dragAccumPx = 0f
+                var dragValue = currentCenter
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        dragAccumPx = 0f
+                        dragValue = currentCenter
+                    },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        dragAccumPx += dragAmount
+                        val deltaSteps = (-dragAccumPx / pxPerStep).toInt()
+                        if (deltaSteps != 0) {
+                            dragAccumPx += deltaSteps * pxPerStep
+                            dragValue = (dragValue + deltaSteps * step).coerceIn(minVal, maxVal)
+                            currentOnValueChange(dragValue)
+                        }
+                    },
+                )
+            },
+    ) {
+        val centerX = size.width / 2f
+        val pxPerStep = if (unit == GlucoseUnit.MMOL) 7.dp.toPx() else 4.dp.toPx()
+        val halfVisibleSteps = (centerX / pxPerStep).toInt() + 2
+        val currentStepIndex = (centerValue / step).roundToInt()
+        val minStepIndex = (minVal / step).roundToInt()
+        val maxStepIndex = (maxVal / step).roundToInt()
+
+        val rulerBaselineY = 38.dp.toPx()
+        val labelY = 44.dp.toPx()
+
+        val startIdx = (currentStepIndex - halfVisibleSteps).coerceAtLeast(minStepIndex)
+        val endIdx = (currentStepIndex + halfVisibleSteps).coerceAtMost(maxStepIndex)
+
+        for (idx in startIdx..endIdx) {
+            val x = centerX + (idx - currentStepIndex) * pxPerStep
+            if (x < 0f || x > size.width) continue
+
+            val distFromCenter = kotlin.math.abs(x - centerX) / (size.width / 2f)
+            val edgeAlpha = (1f - distFromCenter * 0.7f).coerceIn(0.18f, 1f)
+
+            val isMajor = idx % majorStep == 0
+            val isMid = !isMajor && idx % midStep == 0
+
+            val tickHeight = when {
+                isMajor -> 22.dp.toPx()
+                isMid -> 15.dp.toPx()
+                else -> 9.dp.toPx()
+            }
+            val tickWidth = if (isMajor) 1.5.dp.toPx() else 1.dp.toPx()
+            val tickColor = if (isMajor) {
+                palette.heroSubText.copy(alpha = 0.75f * edgeAlpha)
+            } else {
+                palette.divider.copy(alpha = edgeAlpha)
+            }
+
+            drawLine(
+                color = tickColor,
+                start = Offset(x, rulerBaselineY - tickHeight),
+                end = Offset(x, rulerBaselineY),
+                strokeWidth = tickWidth,
+                cap = StrokeCap.Round,
+            )
+
+            if (isMajor) {
+                val labelText = if (unit == GlucoseUnit.MMOL) {
+                    (idx / 10).toString()
+                } else {
+                    idx.toString()
+                }
+                val measured = textMeasurer.measure(labelText, labelStyle)
+                val labelLeft = x - measured.size.width / 2f
+                if (labelLeft >= 0f && labelLeft + measured.size.width <= size.width) {
+                    drawText(
+                        textLayoutResult = measured,
+                        topLeft = Offset(labelLeft, labelY),
+                        alpha = edgeAlpha,
+                    )
+                }
+            }
+        }
+
+        // Active center Electric Indigo pin indicator
+        val indicatorColor = palette.accentIcon
+        drawLine(
+            color = indicatorColor,
+            start = Offset(centerX, 12.dp.toPx()),
+            end = Offset(centerX, rulerBaselineY + 4.dp.toPx()),
+            strokeWidth = 2.5.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
+        drawRoundRect(
+            color = indicatorColor,
+            topLeft = Offset(centerX - 6.dp.toPx(), 2.dp.toPx()),
+            size = Size(12.dp.toPx(), 16.dp.toPx()),
+            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+        )
+    }
 }
 
 private fun statusKind(status: GlucoseStatus): StatusKind = when (status) {

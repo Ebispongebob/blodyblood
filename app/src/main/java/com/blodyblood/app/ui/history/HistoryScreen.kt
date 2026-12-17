@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -237,24 +240,25 @@ fun HistoryScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 state.groups.forEach { group ->
                     item(key = "group_${group.date}") {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            RecordDateGroupHeader(
-                                title = group.headerTitle,
-                                count = group.items.size,
-                                palette = palette,
-                            )
-                            RecordDayCard(
-                                items = group.items,
-                                palette = palette,
-                                onRecordClick = { selectedRecordId = it.id },
-                            )
-                        }
+                        RecordTimelineGroup(
+                            title = group.headerTitle,
+                            items = group.items,
+                            palette = palette,
+                            onRecordClick = { selectedRecordId = it.id },
+                        )
                     }
+                }
+                item(key = "dock_clearance") {
+                    Spacer(
+                        modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .height(BlodySpacing.FloatingDockBottomClearance),
+                    )
                 }
             }
         }
@@ -497,13 +501,17 @@ private fun QuickFilterChip(
 ) {
     val bg = if (selected) palette.teal else palette.card
     val fg = if (selected) palette.onTeal else palette.ink
+    val shape = RoundedCornerShape(50)
     Row(
         modifier = Modifier
             .defaultMinSize(minHeight = 38.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(shape)
             .background(bg)
+            .then(
+                if (!selected) Modifier.border(1.dp, palette.cardBorder, shape) else Modifier,
+            )
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
             .semantics(mergeDescendants = true) {
                 this.selected = selected
                 contentDescription = label
@@ -540,7 +548,10 @@ private fun HistoryEmptyState(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 64.dp, bottom = 24.dp),
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(start = 24.dp, end = 24.dp, top = 48.dp, bottom = BlodySpacing.FloatingDockBottomClearance),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
