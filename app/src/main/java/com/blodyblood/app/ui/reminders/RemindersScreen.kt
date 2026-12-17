@@ -32,9 +32,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -195,15 +197,18 @@ fun RemindersScreen(
         containerColor = palette.pageBackground,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            RemindersTopBar(
-                memberName = state.activeMember.name,
-                palette = palette,
-                onBack = onBack,
-                onOpenSettings = {
-                    viewModel.refreshPermissionsAndSync()
-                    showPermissionSheet = true
-                },
-            )
+            Column {
+                RemindersTopBar(
+                    memberName = state.activeMember.name,
+                    palette = palette,
+                    onBack = onBack,
+                    onOpenSettings = {
+                        viewModel.refreshPermissionsAndSync()
+                        showPermissionSheet = true
+                    },
+                )
+                SnackbarHost(snackbarHostState)
+            }
         },
         bottomBar = {
             Column(
@@ -213,7 +218,6 @@ fun RemindersScreen(
                     .padding(horizontal = BlodySpacing.ScreenHorizontal, vertical = 10.dp),
                 horizontalAlignment = Alignment.End,
             ) {
-                SnackbarHost(snackbarHostState)
                 Button(
                     onClick = onCreateReminder,
                     shape = RoundedCornerShape(28.dp),
@@ -1266,44 +1270,49 @@ private fun ReminderPermissionBottomSheet(
                 .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = "提醒设置",
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
-                color = palette.primaryText,
-            )
-            Text(
-                text = "实际铃声、振动与送达方式以系统设置为准。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = palette.secondaryText,
-            )
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "提醒设置",
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                    color = palette.primaryText,
+                )
+                Text(
+                    text = "实际铃声、振动与送达方式以系统设置为准。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = palette.secondaryText,
+                )
 
-            PermissionStatusRow(
-                title = "允许通知",
-                subtitle = when {
-                    !status.canPostNotifications -> "已关闭，到点时无法收到通知。"
-                    status.hasDisabledChannels -> "已开启，但以下提醒渠道已关闭：${status.disabledChannelNames.joinToString("、")}。"
-                    else -> "已开启，到点时可正常收到通知。"
-                },
-                actionLabel = if (!status.canPostNotifications || status.hasDisabledChannels) "去开启" else "去设置",
-                palette = palette,
-                onAction = onOpenNotificationSettings,
-            )
+                PermissionStatusRow(
+                    title = "允许通知",
+                    subtitle = when {
+                        !status.canPostNotifications -> "已关闭，到点时无法收到通知。"
+                        status.hasDisabledChannels -> "已开启，但以下提醒渠道已关闭：${status.disabledChannelNames.joinToString("、")}。"
+                        else -> "已开启，到点时可正常收到通知。"
+                    },
+                    actionLabel = if (!status.canPostNotifications || status.hasDisabledChannels) "去开启" else "去设置",
+                    palette = palette,
+                    onAction = onOpenNotificationSettings,
+                )
 
-            HorizontalDivider(color = palette.divider)
+                HorizontalDivider(color = palette.divider)
 
-            PermissionStatusRow(
-                title = "允许精确闹钟",
-                subtitle = if (status.exactAlarmAllowed) {
-                    "已开启，到点将使用精确闹钟调度。"
-                } else {
-                    "已关闭，提醒将使用兼容调度，可能略有延迟。"
-                },
-                actionLabel = if (status.exactAlarmAllowed) "去设置" else "去开启",
-                palette = palette,
-                onAction = onOpenExactAlarmSettings,
-            )
-
-            Spacer(Modifier.height(4.dp))
+                PermissionStatusRow(
+                    title = "允许精确闹钟",
+                    subtitle = if (status.exactAlarmAllowed) {
+                        "已开启，到点将使用精确闹钟调度。"
+                    } else {
+                        "已关闭，提醒将使用兼容调度，可能略有延迟。"
+                    },
+                    actionLabel = if (status.exactAlarmAllowed) "去设置" else "去开启",
+                    palette = palette,
+                    onAction = onOpenExactAlarmSettings,
+                )
+            }
 
             Button(
                 onClick = onDismiss,
