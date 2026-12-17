@@ -153,8 +153,8 @@ internal fun MorningLakeTopBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
-                .padding(horizontal = 4.dp),
+                .defaultMinSize(minHeight = 56.dp)
+                .padding(horizontal = 4.dp, vertical = 4.dp),
         ) {
             IconButton(
                 onClick = onBack,

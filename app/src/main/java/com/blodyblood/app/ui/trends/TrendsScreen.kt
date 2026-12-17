@@ -241,11 +241,6 @@ fun TrendsScreen(
                     palette = palette,
                 )
             }
-            Spacer(
-                modifier = Modifier
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .height(BlodySpacing.FloatingDockBottomClearance),
-            )
         }
     }
 

@@ -1,6 +1,5 @@
 package com.blodyblood.app.ui.navigation
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -21,9 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -164,30 +161,32 @@ fun BlodyApp(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+        bottomBar = {
+            if (showBottomBar) {
+                BlodyBottomBar(
+                    currentRoute = currentRoute,
+                    onTabSelected = navigateToTab,
+                    onAddClick = {
+                        navController.navigate(Routes.addRecord()) { launchSingleTop = true }
+                    },
+                )
+            }
+        },
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = if (showBottomBar) {
-                    Modifier
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(bottom = 92.dp)
-                } else {
-                    Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-                },
+                modifier = if (showBottomBar) Modifier else Modifier.windowInsetsPadding(WindowInsets.navigationBars),
             )
         },
     ) { innerPadding ->
-        Box(
+        NavHost(
+            navController = navController,
+            startDestination = Routes.HOME,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
         ) {
-            NavHost(
-                navController = navController,
-                startDestination = Routes.HOME,
-                modifier = Modifier.fillMaxSize(),
-            ) {
             composable(Routes.HOME) {
                 HomeScreen(
                     onAddRecordClick = {
@@ -381,17 +380,6 @@ fun BlodyApp(
                         showTip("修改已保存")
                         navController.popBackStack()
                     },
-                )
-            }
-            }
-            if (showBottomBar) {
-                BlodyBottomBar(
-                    currentRoute = currentRoute,
-                    onTabSelected = navigateToTab,
-                    onAddClick = {
-                        navController.navigate(Routes.addRecord()) { launchSingleTop = true }
-                    },
-                    modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
         }

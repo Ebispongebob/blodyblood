@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,6 +61,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.KeyboardHide
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -73,6 +77,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -117,6 +122,7 @@ fun AddRecordScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var noteExpanded by remember { mutableStateOf(false) }
+    var keypadExpanded by rememberSaveable { mutableStateOf(true) }
     val imeVisible = WindowInsets.isImeVisible
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -165,7 +171,12 @@ fun AddRecordScreen(
                 saveLabel = if (state.isEditMode) "保存修改" else "保存记录",
                 unit = state.unit,
                 keysEnabled = state.isInteractive,
-                showNumberPad = !imeVisible,
+                showNumberPad = keypadExpanded && !imeVisible,
+                onToggleNumberPad = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    keypadExpanded = imeVisible || !keypadExpanded
+                },
                 onDigit = viewModel::onDigit,
                 onDecimal = viewModel::onDecimal,
                 onBackspace = viewModel::onBackspace,
@@ -181,7 +192,9 @@ fun AddRecordScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(scrollState),
+                .consumeWindowInsets(innerPadding)
+                .verticalScroll(scrollState)
+                .padding(bottom = BlodySpacing.CardSpacing),
         ) {
             MorningLakeReadingHero(
                 state = state,
@@ -738,6 +751,7 @@ private fun MorningLakeBottomDock(
     unit: GlucoseUnit,
     keysEnabled: Boolean,
     showNumberPad: Boolean,
+    onToggleNumberPad: () -> Unit,
     onDigit: (Char) -> Unit,
     onDecimal: () -> Unit,
     onBackspace: () -> Unit,
@@ -767,31 +781,43 @@ private fun MorningLakeBottomDock(
                 )
             }
 
-            Button(
-                onClick = onSave,
-                enabled = enabled,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.saveEnabledBg,
-                    contentColor = palette.saveEnabledText,
-                    disabledContainerColor = palette.saveDisabledBg,
-                    disabledContentColor = palette.saveDisabledText,
-                ),
-                elevation = ButtonDefaults.buttonElevation(
-                    defaultElevation = 0.dp,
-                    pressedElevation = 0.dp,
-                    disabledElevation = 0.dp,
-                ),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = if (saving) "保存中..." else saveLabel,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
+                IconButton(onClick = onToggleNumberPad) {
+                    Icon(
+                        imageVector = if (showNumberPad) Icons.Outlined.KeyboardHide else Icons.Outlined.Keyboard,
+                        contentDescription = if (showNumberPad) "收起数字键盘" else "展开数字键盘",
+                        tint = palette.heroText,
+                    )
+                }
+                Button(
+                    onClick = onSave,
+                    enabled = enabled,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.saveEnabledBg,
+                        contentColor = palette.saveEnabledText,
+                        disabledContainerColor = palette.saveDisabledBg,
+                        disabledContentColor = palette.saveDisabledText,
                     ),
-                )
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp,
+                        disabledElevation = 0.dp,
+                    ),
+                ) {
+                    Text(
+                        text = if (saving) "保存中..." else saveLabel,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                }
             }
         }
     }

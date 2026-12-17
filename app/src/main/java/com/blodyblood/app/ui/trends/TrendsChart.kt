@@ -680,7 +680,7 @@ private fun TrendLineCanvas(
         if (selIdx >= 0) {
             val sp = points[selIdx]
             val sc = centers[selIdx]
-            val dotColor = palette.teal
+            val dotColor = palette.selection
             drawCircle(color = dotColor.copy(alpha = 0.22f), radius = 11.dp.toPx(), center = sc)
             drawCircle(color = palette.card, radius = 6.dp.toPx(), center = sc)
             drawCircle(
@@ -694,7 +694,7 @@ private fun TrendLineCanvas(
             val badgeStyle = TextStyle(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = palette.teal,
+                color = palette.selection,
                 fontFeatureSettings = "tnum",
             )
             val measuredBadge = textMeasurer.measure(badgeText, badgeStyle)
@@ -711,7 +711,7 @@ private fun TrendLineCanvas(
                 cornerRadius = CornerRadius(pillH / 2f, pillH / 2f),
             )
             drawRoundRect(
-                color = palette.teal.copy(alpha = 0.55f),
+                color = palette.selection.copy(alpha = 0.75f),
                 topLeft = Offset(pillLeft, pillTop),
                 size = Size(pillW, pillH),
                 cornerRadius = CornerRadius(pillH / 2f, pillH / 2f),
@@ -832,7 +832,7 @@ private fun SelectedPointInfoBox(
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     fontFeatureSettings = "tnum",
                                 ),
-                                color = if (isSelected) palette.teal else palette.ink,
+                                color = if (isSelected) palette.selection else palette.ink,
                             )
                         }
                     }

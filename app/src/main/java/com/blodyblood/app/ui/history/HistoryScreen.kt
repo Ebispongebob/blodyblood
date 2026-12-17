@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -77,6 +76,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blodyblood.app.data.model.FamilyMember
 import com.blodyblood.app.ui.members.AdaptiveMemberTopBar
 import com.blodyblood.app.ui.theme.BlodySpacing
+import com.blodyblood.app.ui.theme.LocalBlodyColors
 
 @Composable
 fun HistoryScreen(
@@ -183,7 +183,7 @@ fun HistoryScreen(
                 itemsIndexed(HistoryQuickFilter.entries) { _, chip ->
                     val isSelected = state.quickFilter == chip
                     QuickFilterChip(
-                        label = chip.label,
+                        filter = chip,
                         selected = isSelected,
                         palette = palette,
                         onClick = { viewModel.selectQuickFilter(chip) },
@@ -252,13 +252,6 @@ fun HistoryScreen(
                             onRecordClick = { selectedRecordId = it.id },
                         )
                     }
-                }
-                item(key = "dock_clearance") {
-                    Spacer(
-                        modifier = Modifier
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .height(BlodySpacing.FloatingDockBottomClearance),
-                    )
                 }
             }
         }
@@ -494,13 +487,20 @@ private fun FilterActionButton(
 
 @Composable
 private fun QuickFilterChip(
-    label: String,
+    filter: HistoryQuickFilter,
     selected: Boolean,
     palette: HistoryPalette,
     onClick: () -> Unit,
 ) {
-    val bg = if (selected) palette.teal else palette.card
-    val fg = if (selected) palette.onTeal else palette.ink
+    val label = filter.label
+    val colors = MaterialTheme.colorScheme
+    val low = LocalBlodyColors.current.statusPalette.low
+    val (bg, fg) = when {
+        selected -> palette.teal to palette.onTeal
+        filter == HistoryQuickFilter.HIGH -> colors.secondaryContainer to colors.onSecondaryContainer
+        filter == HistoryQuickFilter.LOW -> low.container to low.text
+        else -> palette.card to palette.ink
+    }
     val shape = RoundedCornerShape(50)
     Row(
         modifier = Modifier
@@ -508,7 +508,7 @@ private fun QuickFilterChip(
             .clip(shape)
             .background(bg)
             .then(
-                if (!selected) Modifier.border(1.dp, palette.cardBorder, shape) else Modifier,
+                if (!selected) Modifier.border(1.dp, if (bg == palette.card) palette.cardBorder else fg.copy(alpha = 0.35f), shape) else Modifier,
             )
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
@@ -550,8 +550,7 @@ private fun HistoryEmptyState(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(start = 24.dp, end = 24.dp, top = 48.dp, bottom = BlodySpacing.FloatingDockBottomClearance),
+            .padding(start = 24.dp, end = 24.dp, top = 48.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {

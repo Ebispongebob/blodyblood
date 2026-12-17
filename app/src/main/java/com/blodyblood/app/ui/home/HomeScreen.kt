@@ -257,11 +257,6 @@ fun HomeScreen(
             onRecordClick = { record -> selectedRecords = listOf(record) },
         )
 
-        Spacer(
-            modifier = Modifier
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .height(BlodySpacing.FloatingDockBottomClearance),
-        )
     }
 
     if (showTargetInfoSheet) {
@@ -301,6 +296,7 @@ private fun greetingForHour(hour: Int): String = when (hour) {
     else -> "晚上好"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeTopHeader(
     greeting: String,
@@ -335,40 +331,38 @@ private fun HomeTopHeader(
                 color = scheme.onSurface,
                 maxLines = 1,
             )
-            Row(
+            FlowRow(
                 modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = BlodySpacing.MinTouchTarget)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable(role = Role.Button, onClick = onOpenMemberSwitcher)
-                    .padding(vertical = 2.dp)
                     .semantics(mergeDescendants = true) {
                         contentDescription = "$memberName，今天已记录 $todayCount 次，点击切换成员"
                     },
-                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.Center,
             ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = memberName,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = scheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
                 Text(
-                    text = memberName,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontWeight = FontWeight.Medium,
-                    ),
+                    text = "今天已记录 $todayCount 次",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                     color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Icon(
-                    imageVector = Icons.Filled.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = " · 今天已记录 $todayCount 次",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    softWrap = false,
                 )
             }
         }
@@ -988,15 +982,17 @@ private fun HomeRecordAccentCard(
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(
-                        text = "${item.period.timeLabel} · ${item.listTimeText}",
+                        text = if (LocalDensity.current.fontScale >= 1.25f) {
+                            "${item.period.timeLabel}\n${item.listTimeText}"
+                        } else {
+                            "${item.period.timeLabel} · ${item.listTimeText}"
+                        },
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFeatureSettings = "tnum",
                         ),
                         color = scheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                     )
                     if (item.note.isNotBlank()) {
                         Text(

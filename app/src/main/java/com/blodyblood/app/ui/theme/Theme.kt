@@ -17,7 +17,6 @@ object BlodySpacing {
     val ListItemSpacing: Dp = 8.dp
     val MinTouchTarget: Dp = 48.dp
     val FloatingDockCornerRadius: Dp = 32.dp
-    val FloatingDockBottomClearance: Dp = 104.dp
 }
 
 @Immutable

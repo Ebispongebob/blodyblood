@@ -202,46 +202,52 @@ fun RemindersScreen(
                 },
             )
         },
-        floatingActionButton = {
-            Button(
-                onClick = onCreateReminder,
-                shape = RoundedCornerShape(28.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+        bottomBar = {
+            Box(
                 modifier = Modifier
+                    .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .defaultMinSize(minHeight = 52.dp),
+                    .padding(horizontal = BlodySpacing.ScreenHorizontal, vertical = 10.dp),
+                contentAlignment = Alignment.CenterEnd,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "添加提醒",
-                    style = MaterialTheme.typography.labelLarge.copy(
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
+                Button(
+                    onClick = onCreateReminder,
+                    shape = RoundedCornerShape(28.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
-                )
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 52.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "添加提醒",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                }
             }
         },
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .windowInsetsPadding(WindowInsets.navigationBars),
+                .padding(innerPadding),
             contentPadding = PaddingValues(
                 start = BlodySpacing.ScreenHorizontal,
                 end = BlodySpacing.ScreenHorizontal,
                 top = 8.dp,
-                bottom = 96.dp,
+                bottom = 8.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(BlodySpacing.CardSpacing),
         ) {
