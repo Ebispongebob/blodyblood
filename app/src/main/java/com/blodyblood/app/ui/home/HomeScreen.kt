@@ -89,7 +89,7 @@ import com.blodyblood.app.ui.components.StatusChip
 import com.blodyblood.app.ui.components.StatusLabel
 import com.blodyblood.app.ui.components.drawMorningLakeScenery
 import com.blodyblood.app.ui.history.RecordDetailSheet
-import com.blodyblood.app.ui.members.MemberSwitcherPill
+import com.blodyblood.app.ui.members.AdaptiveMemberTopBar
 import com.blodyblood.app.ui.theme.BlodySpacing
 import com.blodyblood.app.ui.theme.KeyReadingTextStyle
 import com.blodyblood.app.ui.theme.LocalBlodyColors
@@ -325,33 +325,19 @@ private fun HomeLakeHero(
                 ),
             ),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .defaultMinSize(minHeight = 56.dp)
-                .padding(start = 16.dp, end = 6.dp, top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+        AdaptiveMemberTopBar(
+            member = state.activeMember,
+            onOpenMemberSwitcher = onOpenMemberSwitcher,
+            modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
+            title = {
                 Text(
                     text = "今日血糖",
                     style = MaterialTheme.typography.headlineMedium,
                     color = palette.heroText,
                     maxLines = 1,
                 )
-                MemberSwitcherPill(
-                    member = state.activeMember,
-                    onClick = onOpenMemberSwitcher,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            },
+            actions = {
                 IconButton(
                     onClick = onCalendarClick,
                     modifier = Modifier.size(BlodySpacing.MinTouchTarget),
@@ -391,8 +377,8 @@ private fun HomeLakeHero(
                         }
                     }
                 }
-            }
-        }
+            },
+        )
 
         Box(
             modifier = Modifier

@@ -77,7 +77,7 @@ import com.blodyblood.app.data.model.GlucoseUnit
 import com.blodyblood.app.ui.components.BlodyCard
 import com.blodyblood.app.ui.components.StatusLabel
 import com.blodyblood.app.ui.history.toHistoryStatusKind
-import com.blodyblood.app.ui.members.MemberSwitcherPill
+import com.blodyblood.app.ui.members.AdaptiveMemberTopBar
 import com.blodyblood.app.ui.theme.BlodySpacing
 import com.blodyblood.app.ui.theme.LocalBlodyColors
 import java.time.LocalDate
@@ -143,19 +143,10 @@ fun TrendsScreen(
                 )
                 .windowInsetsPadding(WindowInsets.statusBars),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 60.dp)
-                    .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+            AdaptiveMemberTopBar(
+                member = state.activeMember,
+                onOpenMemberSwitcher = onOpenMemberSwitcher,
+                title = {
                     Text(
                         text = "趋势分析",
                         style = MaterialTheme.typography.headlineMedium.copy(
@@ -165,23 +156,20 @@ fun TrendsScreen(
                         color = palette.ink,
                         maxLines = 1,
                     )
-                    MemberSwitcherPill(
-                        member = state.activeMember,
-                        onClick = onOpenMemberSwitcher,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-                IconButton(
-                    onClick = { onExportClick(state.range.days) },
-                    modifier = Modifier.size(BlodySpacing.MinTouchTarget),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.IosShare,
-                        contentDescription = "导出复诊报告",
-                        tint = palette.ink,
-                    )
-                }
-            }
+                },
+                actions = {
+                    IconButton(
+                        onClick = { onExportClick(state.range.days) },
+                        modifier = Modifier.size(BlodySpacing.MinTouchTarget),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.IosShare,
+                            contentDescription = "导出复诊报告",
+                            tint = palette.ink,
+                        )
+                    }
+                },
+            )
 
             RangeSegmentedPill(
                 selected = state.range,

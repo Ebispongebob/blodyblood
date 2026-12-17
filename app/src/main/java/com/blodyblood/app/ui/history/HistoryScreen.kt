@@ -72,7 +72,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blodyblood.app.data.model.FamilyMember
-import com.blodyblood.app.ui.members.MemberSwitcherPill
+import com.blodyblood.app.ui.members.AdaptiveMemberTopBar
 import com.blodyblood.app.ui.theme.BlodySpacing
 
 @Composable
@@ -309,19 +309,10 @@ private fun HistoryTopBar(
     onSearchClick: () -> Unit,
     onFilterClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 60.dp)
-            .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+    AdaptiveMemberTopBar(
+        member = activeMember,
+        onOpenMemberSwitcher = onOpenMemberSwitcher,
+        title = {
             Text(
                 text = "历史记录",
                 style = MaterialTheme.typography.headlineSmall.copy(
@@ -332,13 +323,8 @@ private fun HistoryTopBar(
                 color = palette.ink,
                 maxLines = 1,
             )
-            MemberSwitcherPill(
-                member = activeMember,
-                onClick = onOpenMemberSwitcher,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        },
+        actions = {
             IconButton(
                 onClick = onCalendarClick,
                 modifier = Modifier.size(BlodySpacing.MinTouchTarget),
@@ -364,8 +350,8 @@ private fun HistoryTopBar(
                 palette = palette,
                 onClick = onFilterClick,
             )
-        }
-    }
+        },
+    )
 }
 
 @Composable
