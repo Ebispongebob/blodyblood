@@ -154,7 +154,7 @@ fun TrendsScreen(
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = "趋势分析",
@@ -168,6 +168,7 @@ fun TrendsScreen(
                     MemberSwitcherPill(
                         member = state.activeMember,
                         onClick = onOpenMemberSwitcher,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
                 IconButton(

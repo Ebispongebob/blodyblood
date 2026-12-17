@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -104,14 +105,14 @@ fun MemberSwitcherPill(
             .border(1.dp, borderColor, RoundedCornerShape(999.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "当前成员 ${member.name}，点击切换成员" }
-            .padding(start = 6.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+            .padding(start = 5.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         MemberAvatarCircle(
             name = member.name,
             colorIndex = member.avatarColorIndex,
-            size = 24.dp,
+            size = 22.dp,
             darkTheme = darkTheme,
         )
         Text(
@@ -122,12 +123,13 @@ fun MemberSwitcherPill(
             color = inkColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
         Icon(
             imageVector = Icons.Filled.KeyboardArrowDown,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.requiredSize(16.dp),
         )
     }
 }

@@ -6,6 +6,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -52,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blodyblood.app.ui.profile.rememberProfilePalette
 import com.blodyblood.app.ui.theme.BlodySpacing
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FamilyMembersScreen(
     onBack: () -> Unit,
@@ -119,23 +122,23 @@ fun FamilyMembersScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 72.dp)
-                            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                            .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         MemberAvatarCircle(
                             name = item.member.name,
                             colorIndex = item.member.avatarColorIndex,
-                            size = 44.dp,
+                            size = 42.dp,
                             darkTheme = darkTheme,
                         )
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(
                                     text = item.member.name,
@@ -143,13 +146,14 @@ fun FamilyMembersScreen(
                                         fontWeight = FontWeight.Bold,
                                     ),
                                     color = palette.ink,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
+                                    modifier = Modifier.align(Alignment.CenterVertically),
                                 )
                                 if (item.isCurrent) {
                                     Box(
                                         modifier = Modifier
+                                            .align(Alignment.CenterVertically)
                                             .clip(RoundedCornerShape(999.dp))
                                             .background(palette.active)
                                             .padding(horizontal = 8.dp, vertical = 2.dp),
@@ -160,6 +164,8 @@ fun FamilyMembersScreen(
                                                 fontWeight = FontWeight.SemiBold,
                                             ),
                                             color = palette.teal,
+                                            maxLines = 1,
+                                            softWrap = false,
                                         )
                                     }
                                 }
@@ -172,40 +178,48 @@ fun FamilyMembersScreen(
                                 color = palette.secondary,
                             )
                         }
-                        IconButton(
-                            onClick = { viewModel.openEditDialog(item.member) },
-                            modifier = Modifier.semantics {
-                                contentDescription = "编辑 ${item.member.name}"
-                            },
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = "编辑 ${item.member.name}",
-                                tint = palette.teal,
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                if (state.canDelete) {
-                                    viewModel.openDeleteDialog(item)
-                                } else {
-                                    onShowMessage("至少保留一位家庭成员")
-                                }
-                            },
-                            enabled = state.canDelete,
-                            modifier = Modifier.semantics {
-                                contentDescription = "删除 ${item.member.name}"
-                            },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.DeleteOutline,
-                                contentDescription = "删除 ${item.member.name}",
-                                tint = if (state.canDelete) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    palette.secondary.copy(alpha = 0.35f)
+                            IconButton(
+                                onClick = { viewModel.openEditDialog(item.member) },
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .semantics {
+                                        contentDescription = "编辑 ${item.member.name}"
+                                    },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = "编辑 ${item.member.name}",
+                                    tint = palette.teal,
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    if (state.canDelete) {
+                                        viewModel.openDeleteDialog(item)
+                                    } else {
+                                        onShowMessage("至少保留一位家庭成员")
+                                    }
                                 },
-                            )
+                                enabled = state.canDelete,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .semantics {
+                                        contentDescription = "删除 ${item.member.name}"
+                                    },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = "删除 ${item.member.name}",
+                                    tint = if (state.canDelete) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        palette.secondary.copy(alpha = 0.35f)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -285,7 +299,10 @@ fun FamilyMembersScreen(
                     )
                 },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Text(
                             text = "将同时删除该成员的 ${dialog.item.recordCount} 条血糖记录和 ${dialog.item.reminderCount} 条提醒，且无法恢复。",
                             style = MaterialTheme.typography.bodyMedium,

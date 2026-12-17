@@ -330,14 +330,14 @@ private fun HomeLakeHero(
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .defaultMinSize(minHeight = 56.dp)
-                .padding(start = 20.dp, end = 8.dp, top = 4.dp),
+                .padding(start = 16.dp, end = 6.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = "今日血糖",
@@ -348,6 +348,7 @@ private fun HomeLakeHero(
                 MemberSwitcherPill(
                     member = state.activeMember,
                     onClick = onOpenMemberSwitcher,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

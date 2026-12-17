@@ -320,7 +320,7 @@ private fun HistoryTopBar(
         Row(
             modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = "历史记录",
@@ -335,6 +335,7 @@ private fun HistoryTopBar(
             MemberSwitcherPill(
                 member = activeMember,
                 onClick = onOpenMemberSwitcher,
+                modifier = Modifier.weight(1f, fill = false),
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

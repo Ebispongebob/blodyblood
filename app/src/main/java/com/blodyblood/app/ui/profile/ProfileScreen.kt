@@ -174,7 +174,7 @@ fun ProfileScreen(
                             fontWeight = FontWeight.Bold,
                         ),
                         color = palette.ink,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
@@ -209,6 +209,8 @@ fun ProfileScreen(
                                 fontWeight = FontWeight.SemiBold,
                             ),
                             color = palette.teal,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
