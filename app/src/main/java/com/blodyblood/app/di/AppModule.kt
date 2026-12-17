@@ -2,13 +2,16 @@ package com.blodyblood.app.di
 
 import android.content.Context
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import com.blodyblood.app.data.local.BlodyDatabase
+import com.blodyblood.app.data.local.FamilyMemberDao
 import com.blodyblood.app.data.local.GlucoseRecordDao
 import com.blodyblood.app.data.local.ReminderDao
+import com.blodyblood.app.data.repository.FamilyMemberRepository
+import com.blodyblood.app.data.repository.FamilyMemberRepositoryImpl
 import com.blodyblood.app.data.repository.GlucoseRepository
 import com.blodyblood.app.data.repository.GlucoseRepositoryImpl
 import com.blodyblood.app.data.repository.PostMealTimerRepository
@@ -33,7 +36,7 @@ object DataModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): BlodyDatabase =
         Room.databaseBuilder(context, BlodyDatabase::class.java, "blodyblood.db")
-            .addMigrations(BlodyDatabase.MIGRATION_1_2)
+            .addMigrations(BlodyDatabase.MIGRATION_1_2, BlodyDatabase.MIGRATION_2_3)
             .build()
 
     @Provides
@@ -41,6 +44,9 @@ object DataModule {
 
     @Provides
     fun provideReminderDao(db: BlodyDatabase): ReminderDao = db.reminderDao()
+
+    @Provides
+    fun provideFamilyMemberDao(db: BlodyDatabase): FamilyMemberDao = db.familyMemberDao()
 
     @Provides
     @Singleton
@@ -76,4 +82,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindPostMealTimerRepository(impl: PostMealTimerRepositoryImpl): PostMealTimerRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFamilyMemberRepository(impl: FamilyMemberRepositoryImpl): FamilyMemberRepository
 }

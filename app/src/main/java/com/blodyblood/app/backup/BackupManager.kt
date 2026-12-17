@@ -4,17 +4,12 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
 import com.blodyblood.app.data.local.BlodyDatabase
-import com.blodyblood.app.data.model.GlucoseRecord
-import com.blodyblood.app.data.model.Period
-import com.blodyblood.app.data.model.RecordSource
-import com.blodyblood.app.data.model.Reminder
-import com.blodyblood.app.data.model.ReminderSound
 import com.blodyblood.app.data.model.ReminderType
+import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.SettingsRepository
-import com.blodyblood.app.data.repository.UserSettings
+import com.blodyblood.app.domain.normalizeMemberName
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -25,46 +20,15 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
-data class RecordContentKey(
-    val valueMmolBits: Long,
-    val period: Period,
-    val measuredAt: Long,
-    val tagsJson: String,
-    val note: String,
-    val source: RecordSource,
-)
-
-data class ReminderRuleKey(
-    val type: ReminderType,
-    val title: String,
-    val hour: Int,
-    val minute: Int,
-    val repeatMask: Int,
-    val dose: String?,
-    val normalizedSound: String,
-    val vibrate: Boolean,
-    val medicineName: String?,
-    val period: Period?,
-)
-
-data class RestoreVerificationPlan(
-    val payload: BackupPayload,
-    val totalRecordsInBackup: Int,
-    val existingRecordsCount: Int,
-    val newRecords: List<BackupRecordEntry>,
-    val totalRemindersInBackup: Int,
-    val newReminders: List<BackupReminderEntry>,
-    val localRecordFingerprint: Map<RecordContentKey, Int>,
-    val localReminderFingerprint: Map<ReminderRuleKey, Int>,
-)
-
 data class BackupExportSummary(
+    val memberCount: Int,
     val recordCount: Int,
     val reminderCount: Int,
 )
 
 sealed interface RestoreCommitResult {
     data class Succeeded(
+        val addedMembers: Int,
         val addedRecords: Int,
         val addedReminders: Int,
         val appliedSettings: Boolean,
@@ -73,9 +37,10 @@ sealed interface RestoreCommitResult {
     data class DataChanged(val updatedPlan: RestoreVerificationPlan) : RestoreCommitResult
 
     data class PartialSettingsFailed(
+        val addedMembers: Int,
         val addedRecords: Int,
         val addedReminders: Int,
-        val targetSettings: UserSettings,
+        val pendingBatch: SettingsRestoreBatch,
     ) : RestoreCommitResult
 }
 
@@ -84,6 +49,7 @@ class BackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val database: BlodyDatabase,
     private val settingsRepository: SettingsRepository,
+    private val familyMemberRepository: FamilyMemberRepository,
 ) {
     fun buildDefaultFileName(nowMillis: Long = System.currentTimeMillis()): String {
         val stamp = Instant.ofEpochMilli(nowMillis)
@@ -99,43 +65,70 @@ class BackupManager @Inject constructor(
         val passwordCopy = password.copyOf()
         var plaintext: ByteArray? = null
         try {
-            val (records, reminders) = database.withTransaction {
-                database.glucoseRecordDao().getAllSnapshot() to
+            familyMemberRepository.ensureDefaultMember()
+            val (members, records, reminders) = database.withTransaction {
+                Triple(
+                    database.familyMemberDao().getAllSnapshot(),
+                    database.glucoseRecordDao().getAllSnapshot(),
                     database.reminderDao().getAllSnapshot()
-                        .filter { it.type != ReminderType.POST_MEAL_TIMER }
+                        .filter { it.type != ReminderType.POST_MEAL_TIMER },
+                )
             }
-            val settings = settingsRepository.settings.first()
+            val unit = settingsRepository.getUnit()
+            val memberNameById = members.associate { it.id to normalizeMemberName(it.name) }
+            val backupMembers = members.map { member ->
+                val targets = settingsRepository.getTargetsForMember(member.id)
+                BackupMemberEntry(
+                    name = normalizeMemberName(member.name),
+                    avatarColorIndex = member.avatarColorIndex,
+                    fastingLower = targets.fastingLower,
+                    fastingUpper = targets.fastingUpper,
+                    postMealLower = targets.postMealLower,
+                    postMealUpper = targets.postMealUpper,
+                    createdAt = member.createdAt,
+                    updatedAt = member.updatedAt,
+                )
+            }
+            val backupRecords = records.mapNotNull { r ->
+                val memberName = memberNameById[r.memberId] ?: return@mapNotNull null
+                BackupRecordEntry(
+                    memberName = memberName,
+                    valueMmol = r.valueMmol,
+                    period = r.period,
+                    measuredAt = r.measuredAt,
+                    tagsJson = r.tagsJson,
+                    note = r.note,
+                    source = r.source,
+                    createdAt = r.createdAt,
+                    updatedAt = r.updatedAt,
+                )
+            }
+            val backupReminders = reminders.mapNotNull { rem ->
+                val memberName = memberNameById[rem.memberId] ?: return@mapNotNull null
+                BackupReminderEntry(
+                    memberName = memberName,
+                    type = rem.type,
+                    title = rem.title,
+                    hour = rem.hour,
+                    minute = rem.minute,
+                    repeatMask = rem.repeatMask,
+                    dose = rem.dose,
+                    ringtoneUri = rem.ringtoneUri,
+                    vibrate = rem.vibrate,
+                    createdAt = rem.createdAt,
+                    medicineName = rem.medicineName,
+                    period = rem.period,
+                )
+            }
+
             val payload = BackupPayload(
-                version = BackupPayload.PAYLOAD_VERSION,
+                version = BackupPayload.PAYLOAD_VERSION_V2,
                 createdAt = System.currentTimeMillis(),
-                settings = settings,
-                records = records.map { r ->
-                    BackupRecordEntry(
-                        valueMmol = r.valueMmol,
-                        period = r.period,
-                        measuredAt = r.measuredAt,
-                        tagsJson = r.tagsJson,
-                        note = r.note,
-                        source = r.source,
-                        createdAt = r.createdAt,
-                        updatedAt = r.updatedAt,
-                    )
-                },
-                reminders = reminders.map { rem ->
-                    BackupReminderEntry(
-                        type = rem.type,
-                        title = rem.title,
-                        hour = rem.hour,
-                        minute = rem.minute,
-                        repeatMask = rem.repeatMask,
-                        dose = rem.dose,
-                        ringtoneUri = rem.ringtoneUri,
-                        vibrate = rem.vibrate,
-                        createdAt = rem.createdAt,
-                        medicineName = rem.medicineName,
-                        period = rem.period,
-                    )
-                },
+                unit = unit,
+                legacySettings = null,
+                members = backupMembers,
+                records = backupRecords,
+                reminders = backupReminders,
             )
             plaintext = BackupCodec.encode(payload)
             val encrypted = BackupCrypto.encrypt(plaintext, passwordCopy)
@@ -147,6 +140,7 @@ class BackupManager @Inject constructor(
                 out.flush()
             }
             BackupExportSummary(
+                memberCount = payload.members.size,
                 recordCount = payload.records.size,
                 reminderCount = payload.reminders.size,
             )
@@ -177,39 +171,89 @@ class BackupManager @Inject constructor(
         expectedPlan: RestoreVerificationPlan,
         restoreSettings: Boolean,
     ): RestoreCommitResult = withContext(Dispatchers.IO) {
+        val activeMember = familyMemberRepository.ensureDefaultMember()
         var changedPlan: RestoreVerificationPlan? = null
+        var insertedMembersCount = 0
         var insertedRecordsCount = 0
         var insertedRemindersCount = 0
+        val memberIdByName = LinkedHashMap<String, Long>()
+        val newlyCreatedMemberIds = LinkedHashSet<Long>()
+        var resolvedV1TargetId: Long? = null
 
         database.withTransaction {
+            val currentMembers = database.familyMemberDao().getAllSnapshot()
             val currentRecords = database.glucoseRecordDao().getAllSnapshot()
             val currentReminders = database.reminderDao().getAllSnapshot()
                 .filter { it.type != ReminderType.POST_MEAL_TIMER }
-            val currentRecordFp = buildRecordFingerprint(currentRecords)
-            val currentReminderFp = buildReminderFingerprint(currentReminders)
 
-            if (currentRecordFp != expectedPlan.localRecordFingerprint ||
+            val currentMembersFp = BackupMergePlanner.buildMembersFingerprint(currentMembers)
+            val currentRecordFp = BackupMergePlanner.buildRecordFingerprint(currentRecords)
+            val currentReminderFp = BackupMergePlanner.buildReminderFingerprint(currentReminders)
+
+            val v1TargetChanged = expectedPlan.payload.isLegacyV1 &&
+                expectedPlan.targetMemberIdForV1 != activeMember.id
+
+            if (v1TargetChanged ||
+                currentMembersFp != expectedPlan.localMembersFingerprint ||
+                currentRecordFp != expectedPlan.localRecordFingerprint ||
                 currentReminderFp != expectedPlan.localReminderFingerprint
             ) {
-                changedPlan = computePlan(
+                changedPlan = BackupMergePlanner.computePlan(
                     payload = expectedPlan.payload,
+                    localMembers = currentMembers,
+                    activeMember = activeMember,
                     localRecords = currentRecords,
                     localReminders = currentReminders,
                 )
                 return@withTransaction
             }
 
-            if (expectedPlan.newRecords.isNotEmpty()) {
-                database.glucoseRecordDao().insertAll(
-                    expectedPlan.newRecords.map { it.toNewEntity() },
-                )
-                insertedRecordsCount = expectedPlan.newRecords.size
-            }
-            if (expectedPlan.newReminders.isNotEmpty()) {
-                database.reminderDao().insertAll(
-                    expectedPlan.newReminders.map { it.toDisabledNewEntity() },
-                )
-                insertedRemindersCount = expectedPlan.newReminders.size
+            if (expectedPlan.payload.isLegacyV1) {
+                val targetId = activeMember.id
+                resolvedV1TargetId = targetId
+                if (expectedPlan.newRecords.isNotEmpty()) {
+                    database.glucoseRecordDao().insertAll(
+                        expectedPlan.newRecords.map { it.toNewEntity(targetId) },
+                    )
+                    insertedRecordsCount = expectedPlan.newRecords.size
+                }
+                if (expectedPlan.newReminders.isNotEmpty()) {
+                    database.reminderDao().insertAll(
+                        expectedPlan.newReminders.map { it.toDisabledNewEntity(targetId) },
+                    )
+                    insertedRemindersCount = expectedPlan.newReminders.size
+                }
+            } else {
+                currentMembers.forEach { member ->
+                    memberIdByName[normalizeMemberName(member.name)] = member.id
+                }
+                for (newMember in expectedPlan.newMembers) {
+                    val newId = database.familyMemberDao().insert(newMember.toNewEntity())
+                    val normalized = normalizeMemberName(newMember.name)
+                    memberIdByName[normalized] = newId
+                    newlyCreatedMemberIds.add(newId)
+                    insertedMembersCount++
+                }
+                if (expectedPlan.newRecords.isNotEmpty()) {
+                    val entities = expectedPlan.newRecords.map { entry ->
+                        val normalized = normalizeMemberName(entry.memberName.orEmpty())
+                        val memberId = memberIdByName[normalized]
+                            ?: throw IllegalStateException("找不到记录所属成员：$normalized")
+                        entry.toNewEntity(memberId)
+                    }
+                    database.glucoseRecordDao().insertAll(entities)
+                    insertedRecordsCount = entities.size
+                }
+                if (expectedPlan.newReminders.isNotEmpty()) {
+                    val entities = expectedPlan.newReminders.map { entry ->
+                        val normalized = normalizeMemberName(entry.memberName.orEmpty())
+                        val memberId = memberIdByName[normalized]
+                            ?: throw IllegalStateException("找不到提醒所属成员：$normalized")
+                        entry.toDisabledNewEntity(memberId)
+                    }
+                    database.reminderDao().insertAll(entities)
+                    insertedRemindersCount = entities.size
+                }
             }
         }
 
@@ -218,98 +262,70 @@ class BackupManager @Inject constructor(
             return@withContext RestoreCommitResult.DataChanged(updated)
         }
 
-        if (!restoreSettings) {
+        val settingsBatch = BackupMergePlanner.buildSettingsRestoreBatch(
+            payload = expectedPlan.payload,
+            memberIdByNormalizedName = memberIdByName,
+            newlyCreatedMemberIds = newlyCreatedMemberIds,
+            targetMemberIdForV1 = resolvedV1TargetId,
+            restoreSettingsChecked = restoreSettings,
+        )
+
+        if (settingsBatch.isEmpty) {
+            familyMemberRepository.ensureDefaultMember()
             return@withContext RestoreCommitResult.Succeeded(
+                addedMembers = insertedMembersCount,
                 addedRecords = insertedRecordsCount,
                 addedReminders = insertedRemindersCount,
                 appliedSettings = false,
             )
         }
 
-        val targetSettings = expectedPlan.payload.settings
         return@withContext try {
-            settingsRepository.updateTargetsAndUnit(
-                fastingLower = targetSettings.fastingLower,
-                fastingUpper = targetSettings.fastingUpper,
-                postMealLower = targetSettings.postMealLower,
-                postMealUpper = targetSettings.postMealUpper,
-                unit = targetSettings.unit,
+            settingsRepository.applyMemberTargetsBatch(
+                memberTargets = settingsBatch.memberTargets,
+                unit = settingsBatch.unit,
             )
+            familyMemberRepository.ensureDefaultMember()
             RestoreCommitResult.Succeeded(
+                addedMembers = insertedMembersCount,
                 addedRecords = insertedRecordsCount,
                 addedReminders = insertedRemindersCount,
-                appliedSettings = true,
+                appliedSettings = restoreSettings,
             )
         } catch (_: Exception) {
             RestoreCommitResult.PartialSettingsFailed(
+                addedMembers = insertedMembersCount,
                 addedRecords = insertedRecordsCount,
                 addedReminders = insertedRemindersCount,
-                targetSettings = targetSettings,
+                pendingBatch = settingsBatch,
             )
         }
     }
 
-    suspend fun retryRestoreSettings(settings: UserSettings) = withContext(Dispatchers.IO) {
-        settingsRepository.updateTargetsAndUnit(
-            fastingLower = settings.fastingLower,
-            fastingUpper = settings.fastingUpper,
-            postMealLower = settings.postMealLower,
-            postMealUpper = settings.postMealUpper,
-            unit = settings.unit,
+    suspend fun retryRestoreSettings(batch: SettingsRestoreBatch) = withContext(Dispatchers.IO) {
+        settingsRepository.applyMemberTargetsBatch(
+            memberTargets = batch.memberTargets,
+            unit = batch.unit,
         )
+        familyMemberRepository.ensureDefaultMember()
     }
 
     private suspend fun buildRestorePlan(payload: BackupPayload): RestoreVerificationPlan {
-        val (localRecords, localReminders) = database.withTransaction {
-            database.glucoseRecordDao().getAllSnapshot() to
+        val activeMember = familyMemberRepository.ensureDefaultMember()
+        val (localMembers, localRecords, localReminders) = database.withTransaction {
+            Triple(
+                database.familyMemberDao().getAllSnapshot(),
+                database.glucoseRecordDao().getAllSnapshot(),
                 database.reminderDao().getAllSnapshot()
-                    .filter { it.type != ReminderType.POST_MEAL_TIMER }
+                    .filter { it.type != ReminderType.POST_MEAL_TIMER },
+            )
         }
-        return computePlan(payload, localRecords, localReminders)
-    }
-
-    private fun computePlan(
-        payload: BackupPayload,
-        localRecords: List<GlucoseRecord>,
-        localReminders: List<Reminder>,
-    ): RestoreVerificationPlan {
-        val localRecordFp = buildRecordFingerprint(localRecords)
-        val remainingLocalRecords = localRecordFp.toMutableMap()
-        var existingCount = 0
-        val newRecords = mutableListOf<BackupRecordEntry>()
-        for (entry in payload.records) {
-            val key = entry.toContentKey()
-            val available = remainingLocalRecords[key] ?: 0
-            if (available > 0) {
-                existingCount++
-                if (available == 1) remainingLocalRecords.remove(key) else remainingLocalRecords[key] = available - 1
-            } else {
-                newRecords.add(entry)
-            }
-        }
-
-        val localReminderFp = buildReminderFingerprint(localReminders)
-        val remainingLocalReminders = localReminderFp.toMutableMap()
-        val newReminders = mutableListOf<BackupReminderEntry>()
-        for (entry in payload.reminders) {
-            val key = entry.toRuleKey()
-            val available = remainingLocalReminders[key] ?: 0
-            if (available > 0) {
-                if (available == 1) remainingLocalReminders.remove(key) else remainingLocalReminders[key] = available - 1
-            } else {
-                newReminders.add(entry)
-            }
-        }
-
-        return RestoreVerificationPlan(
+        return BackupMergePlanner.computePlan(
             payload = payload,
-            totalRecordsInBackup = payload.records.size,
-            existingRecordsCount = existingCount,
-            newRecords = newRecords,
-            totalRemindersInBackup = payload.reminders.size,
-            newReminders = newReminders,
-            localRecordFingerprint = localRecordFp,
-            localReminderFingerprint = localReminderFp,
+            localMembers = localMembers,
+            activeMember = activeMember,
+            localRecords = localRecords,
+            localReminders = localReminders,
         )
     }
 
@@ -335,71 +351,6 @@ class BackupManager @Inject constructor(
             return output.toByteArray()
         }
     }
-
-    private fun buildRecordFingerprint(records: List<GlucoseRecord>): Map<RecordContentKey, Int> {
-        val counts = HashMap<RecordContentKey, Int>(records.size)
-        for (r in records) {
-            val key = r.toContentKey()
-            counts[key] = (counts[key] ?: 0) + 1
-        }
-        return counts
-    }
-
-    private fun buildReminderFingerprint(reminders: List<Reminder>): Map<ReminderRuleKey, Int> {
-        val counts = HashMap<ReminderRuleKey, Int>(reminders.size)
-        for (r in reminders) {
-            val key = r.toRuleKey()
-            counts[key] = (counts[key] ?: 0) + 1
-        }
-        return counts
-    }
-
-    private fun GlucoseRecord.toContentKey(): RecordContentKey = RecordContentKey(
-        valueMmolBits = normalizeDoubleBits(valueMmol),
-        period = period,
-        measuredAt = measuredAt,
-        tagsJson = tagsJson,
-        note = note,
-        source = source,
-    )
-
-    private fun BackupRecordEntry.toContentKey(): RecordContentKey = RecordContentKey(
-        valueMmolBits = normalizeDoubleBits(valueMmol),
-        period = period,
-        measuredAt = measuredAt,
-        tagsJson = tagsJson,
-        note = note,
-        source = source,
-    )
-
-    private fun Reminder.toRuleKey(): ReminderRuleKey = ReminderRuleKey(
-        type = type,
-        title = title,
-        hour = hour,
-        minute = minute,
-        repeatMask = repeatMask,
-        dose = dose?.takeIf { it.isNotEmpty() },
-        normalizedSound = if (ringtoneUri == ReminderSound.SILENT) ReminderSound.SILENT else ReminderSound.DEFAULT,
-        vibrate = vibrate,
-        medicineName = medicineName?.takeIf { it.isNotEmpty() },
-        period = period,
-    )
-
-    private fun BackupReminderEntry.toRuleKey(): ReminderRuleKey = ReminderRuleKey(
-        type = type,
-        title = title,
-        hour = hour,
-        minute = minute,
-        repeatMask = repeatMask,
-        dose = dose?.takeIf { it.isNotEmpty() },
-        normalizedSound = if (ringtoneUri == ReminderSound.SILENT) ReminderSound.SILENT else ReminderSound.DEFAULT,
-        vibrate = vibrate,
-        medicineName = medicineName?.takeIf { it.isNotEmpty() },
-        period = period,
-    )
-
-    private fun normalizeDoubleBits(value: Double): Long =
-        (if (value == 0.0) 0.0 else value).toBits()
 
     companion object {
         private val FILE_TIMESTAMP_FORMATTER: DateTimeFormatter =

@@ -378,10 +378,10 @@ object PdfReportGenerator {
 
         ops.add { canvas ->
             val titlePaint = createTextPaint(18f, COLOR_INK, bold = true)
-            canvas.drawText("血糖复诊报告", MARGIN_H, titleY, titlePaint)
+            canvas.drawText("血糖复诊报告 · ${snapshot.memberName}", MARGIN_H, titleY, titlePaint)
 
             val metaPaint = createTextPaint(9f, COLOR_SECONDARY, bold = false)
-            val metaText = "${snapshot.dateRangeText}  ·  ${snapshot.unit.symbol}  ·  ${snapshot.totalCount} 次测量（${snapshot.recordedDaysCount} 天）  ·  生成于 ${snapshot.generatedAtText}"
+            val metaText = "成员：${snapshot.memberName}  ·  ${snapshot.dateRangeText}  ·  ${snapshot.unit.symbol}  ·  ${snapshot.totalCount} 次测量（${snapshot.recordedDaysCount} 天）  ·  生成于 ${snapshot.generatedAtText}"
             canvas.drawText(metaText, MARGIN_H, metaY, metaPaint)
 
             val targetText = "空腹目标 ${snapshot.fastingTargetText}  ·  餐后目标 ${snapshot.postMealTargetText}"

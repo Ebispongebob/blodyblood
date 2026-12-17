@@ -208,16 +208,26 @@ fun ReminderEditorScreen(
                         tint = palette.primaryText,
                     )
                 }
-                Text(
-                    text = if (state.isEditMode) "编辑提醒" else "添加提醒",
-                    style = MaterialTheme.typography.headlineMedium.copy(fontSize = 21.sp),
-                    color = palette.primaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = 4.dp),
-                )
+                ) {
+                    Text(
+                        text = if (state.isEditMode) "编辑提醒" else "添加提醒",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontSize = 21.sp),
+                        color = palette.primaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${state.memberName} 的提醒",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         },
         bottomBar = {

@@ -186,6 +186,7 @@ fun RemindersScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             RemindersTopBar(
+                memberName = state.activeMember.name,
                 palette = palette,
                 onBack = onBack,
                 onOpenSettings = {
@@ -215,7 +216,10 @@ fun RemindersScreen(
         ) {
             item(key = "post_meal_timer") {
                 PostMealTimerCard(
+                    activeMemberName = state.activeMember.name,
                     timerState = state.timerState,
+                    timerOwnerName = state.timerOwnerName,
+                    isOwnedByActiveMember = state.isTimerOwnedByActiveMember,
                     nowWallMillis = nowWall,
                     nowElapsedRealtime = nowElapsed,
                     currentBootCount = bootCount,
@@ -437,6 +441,7 @@ fun RemindersScreen(
 
 @Composable
 private fun RemindersTopBar(
+    memberName: String,
     palette: ReminderPalette,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -465,16 +470,26 @@ private fun RemindersTopBar(
                 tint = palette.primaryText,
             )
         }
-        Text(
-            text = "测量与用药提醒",
-            style = MaterialTheme.typography.headlineMedium.copy(fontSize = 21.sp),
-            color = palette.primaryText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Column(
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 4.dp),
-        )
+        ) {
+            Text(
+                text = "测量与用药提醒",
+                style = MaterialTheme.typography.headlineMedium.copy(fontSize = 21.sp),
+                color = palette.primaryText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "$memberName 的提醒",
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         IconButton(
             onClick = onOpenSettings,
             modifier = Modifier.size(BlodySpacing.MinTouchTarget),
@@ -532,7 +547,10 @@ private fun RemindersBottomAddBar(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PostMealTimerCard(
+    activeMemberName: String,
     timerState: PostMealTimerState,
+    timerOwnerName: String?,
+    isOwnedByActiveMember: Boolean,
     nowWallMillis: Long,
     nowElapsedRealtime: Long,
     currentBootCount: Int,
@@ -591,14 +609,24 @@ private fun PostMealTimerCard(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        val title = when (timerState.status) {
-                            PostMealTimerStatus.IDLE -> "餐后 2 小时倒计时"
-                            PostMealTimerStatus.RUNNING -> "${timerState.period?.timeLabel.orEmpty()}测量提醒"
-                            PostMealTimerStatus.DUE -> "${timerState.period?.timeLabel.orEmpty()}测量时间到了"
+                        val otherMemberTimerActive = timerState.isActive && !isOwnedByActiveMember
+                        val ownerDisplayName = timerOwnerName ?: activeMemberName
+                        val title = when {
+                            otherMemberTimerActive && timerState.status == PostMealTimerStatus.DUE ->
+                                "${timerOwnerName ?: "其他成员"} 的餐后测量时间到了"
+                            otherMemberTimerActive ->
+                                "${timerOwnerName ?: "其他成员"} 的餐后计时进行中"
+                            timerState.status == PostMealTimerStatus.IDLE -> "餐后 2 小时倒计时"
+                            timerState.status == PostMealTimerStatus.RUNNING ->
+                                "$ownerDisplayName · ${timerState.period?.timeLabel.orEmpty()}测量提醒"
+                            else -> "$ownerDisplayName · ${timerState.period?.timeLabel.orEmpty()}测量时间到了"
                         }
-                        val subtitle = when (timerState.status) {
-                            PostMealTimerStatus.IDLE -> "吃第一口饭时开始计时"
-                            PostMealTimerStatus.RUNNING -> {
+                        val subtitle = when {
+                            otherMemberTimerActive ->
+                                "同时仅支持一个餐后计时，切换至「${timerOwnerName ?: "该成员"}」可查看或处理"
+                            timerState.status == PostMealTimerStatus.IDLE ->
+                                "为 $activeMemberName 吃第一口饭时开始计时"
+                            timerState.status == PostMealTimerStatus.RUNNING -> {
                                 val effectiveDue = timerState.effectiveDueWallMillis(
                                     nowWallMillis = nowWallMillis,
                                     nowElapsedRealtime = nowElapsedRealtime,
@@ -609,7 +637,7 @@ private fun PostMealTimerCard(
                                     nowWallMillis = nowWallMillis,
                                 )
                             }
-                            PostMealTimerStatus.DUE -> "可以记录这次测量了"
+                            else -> "可以记录这次测量了"
                         }
                         Text(
                             text = title,
@@ -624,7 +652,26 @@ private fun PostMealTimerCard(
                     }
                 }
 
-                when (timerState.status) {
+                if (timerState.isActive && !isOwnedByActiveMember) {
+                    val remaining = timerState.remainingMillis(
+                        nowWallMillis = nowWallMillis,
+                        nowElapsedRealtime = nowElapsedRealtime,
+                        currentBootCount = currentBootCount,
+                    )
+                    val statusHint = if (timerState.status == PostMealTimerStatus.DUE) {
+                        "${timerState.period?.timeLabel.orEmpty()} · 已到测量时间"
+                    } else {
+                        "${timerState.period?.timeLabel.orEmpty()} · 剩余 ${ReminderTimeCalculator.formatCountdown(remaining)}"
+                    }
+                    Text(
+                        text = statusHint,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = scheme.primary,
+                    )
+                } else when (timerState.status) {
                     PostMealTimerStatus.IDLE -> {
                         Button(
                             onClick = onStartClick,

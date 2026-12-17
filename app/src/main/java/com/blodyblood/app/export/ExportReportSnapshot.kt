@@ -12,6 +12,7 @@ import com.blodyblood.app.domain.calculateStats
 import com.blodyblood.app.domain.classifyGlucose
 import com.blodyblood.app.domain.formatGlucose
 import com.blodyblood.app.domain.mmolToMgdl
+import com.blodyblood.app.domain.sanitizeExportMemberName
 import com.blodyblood.app.domain.targetRangeFor
 import java.time.Instant
 import java.time.LocalDate
@@ -73,6 +74,8 @@ data class ExportPeriodMean(
 )
 
 data class ExportReportSnapshot(
+    val memberId: Long,
+    val memberName: String,
     val format: ExportFormat,
     val includeNotesAndTags: Boolean,
     val startDate: LocalDate,
@@ -182,6 +185,8 @@ fun toDisplayNumeric(valueMmol: Double, unit: GlucoseUnit): Double = when (unit)
 }
 
 fun buildExportSnapshot(
+    memberId: Long,
+    memberName: String,
     allRecords: List<GlucoseRecord>,
     settings: UserSettings,
     startDate: LocalDate,
@@ -347,7 +352,8 @@ fun buildExportSnapshot(
         ExportFormat.PDF -> "pdf"
         ExportFormat.EXCEL -> "xlsx"
     }
-    val fileName = "血糖复诊报告_${startCompact}-${endCompact}.$ext"
+    val safeMemberName = sanitizeExportMemberName(memberName)
+    val fileName = "血糖复诊报告_${safeMemberName}_${startCompact}-${endCompact}.$ext"
     val mimeType = when (format) {
         ExportFormat.PDF -> ExportReportSnapshot.MIME_PDF
         ExportFormat.EXCEL -> ExportReportSnapshot.MIME_XLSX
@@ -358,6 +364,8 @@ fun buildExportSnapshot(
     val postMealTargetText = "${formatGlucose(settings.postMealLower, unit)}–${formatGlucose(settings.postMealUpper, unit)} ${unit.symbol}"
 
     return ExportReportSnapshot(
+        memberId = memberId,
+        memberName = memberName,
         format = format,
         includeNotesAndTags = includeNotesAndTags,
         startDate = startDate,

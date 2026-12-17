@@ -1,0 +1,133 @@
+package com.blodyblood.app.ui.members
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.blodyblood.app.data.model.FamilyMember
+import com.blodyblood.app.domain.memberAvatarInitial
+import com.blodyblood.app.domain.normalizeAvatarColorIndex
+import com.blodyblood.app.ui.theme.LocalBlodyColors
+
+data class MemberColorOption(
+    val index: Int,
+    val label: String,
+    val lightBg: Color,
+    val darkBg: Color,
+) {
+    fun bgColor(darkTheme: Boolean): Color = if (darkTheme) darkBg else lightBg
+}
+
+val MemberAvatarPalette: List<MemberColorOption> = listOf(
+    MemberColorOption(0, "晨湖青", Color(0xFF00797B), Color(0xFF3E9E9A)),
+    MemberColorOption(1, "晴空蓝", Color(0xFF3B6EA5), Color(0xFF6394C9)),
+    MemberColorOption(2, "暖陶橙", Color(0xFFB56B3D), Color(0xFFD0895D)),
+    MemberColorOption(3, "暮梅粉", Color(0xFFA35776), Color(0xFFC47998)),
+    MemberColorOption(4, "苔藓绿", Color(0xFF4E7D5B), Color(0xFF72A37F)),
+    MemberColorOption(5, "薰衣草紫", Color(0xFF6D5D99), Color(0xFF9384BD)),
+)
+
+fun memberAvatarColor(index: Int, darkTheme: Boolean): Color =
+    MemberAvatarPalette[normalizeAvatarColorIndex(index)].bgColor(darkTheme)
+
+@Composable
+fun MemberAvatarCircle(
+    name: String,
+    colorIndex: Int,
+    size: Dp,
+    modifier: Modifier = Modifier,
+    darkTheme: Boolean = isSystemInDarkTheme(),
+) {
+    val bg = memberAvatarColor(colorIndex, darkTheme)
+    val fontSizeSp = (size.value * 0.44f).coerceIn(11f, 24f).sp
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(bg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = memberAvatarInitial(name),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = fontSizeSp,
+                fontWeight = FontWeight.Bold,
+            ),
+            color = Color.White,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun MemberSwitcherPill(
+    member: FamilyMember,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val darkTheme = isSystemInDarkTheme()
+    val cardBg = LocalBlodyColors.current.card.copy(alpha = if (darkTheme) 0.9f else 0.92f)
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    val inkColor = MaterialTheme.colorScheme.onSurface
+
+    Row(
+        modifier = modifier
+            .defaultMinSize(minHeight = 36.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(cardBg)
+            .border(1.dp, borderColor, RoundedCornerShape(999.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "当前成员 ${member.name}，点击切换成员" }
+            .padding(start = 6.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        MemberAvatarCircle(
+            name = member.name,
+            colorIndex = member.avatarColorIndex,
+            size = 24.dp,
+            darkTheme = darkTheme,
+        )
+        Text(
+            text = member.name,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = inkColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Icon(
+            imageVector = Icons.Filled.KeyboardArrowDown,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}

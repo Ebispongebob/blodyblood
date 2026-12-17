@@ -9,10 +9,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -26,6 +29,11 @@ import com.blodyblood.app.ui.export.ExportReportScreen
 import com.blodyblood.app.ui.history.CalendarScreen
 import com.blodyblood.app.ui.history.HistoryScreen
 import com.blodyblood.app.ui.home.HomeScreen
+import com.blodyblood.app.ui.members.FamilyMembersScreen
+import com.blodyblood.app.ui.members.MemberAvatarPalette
+import com.blodyblood.app.ui.members.MemberEditDialog
+import com.blodyblood.app.ui.members.MemberSwitcherBottomSheet
+import com.blodyblood.app.ui.members.MemberSwitcherViewModel
 import com.blodyblood.app.ui.profile.BackupPrivacyScreen
 import com.blodyblood.app.ui.profile.ProfileScreen
 import com.blodyblood.app.ui.profile.TargetSettingsScreen
@@ -58,12 +66,17 @@ fun BlodyApp(
     pendingNavEvent: ReminderNavEvent? = null,
     onConsumeNavEvent: (String) -> Unit = {},
     reminderNavViewModel: ReminderNavViewModel = hiltViewModel(),
+    memberSwitcherViewModel: MemberSwitcherViewModel = hiltViewModel(),
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = currentRoute == null || currentRoute in TopLevelRoutes
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+    val memberState by memberSwitcherViewModel.uiState.collectAsStateWithLifecycle()
+
+    var showMemberSwitcherSheet by remember { mutableStateOf(false) }
+    var showQuickAddMemberDialog by remember { mutableStateOf(false) }
 
     val navigateToTab: (BottomTab) -> Unit = { tab ->
         navController.navigate(tab.route) {
@@ -94,6 +107,14 @@ fun BlodyApp(
         navController.navigate(Routes.editRecord(recordId)) { launchSingleTop = true }
     }
 
+    val openFamilyMembers: () -> Unit = {
+        navController.navigate(Routes.FAMILY_MEMBERS) { launchSingleTop = true }
+    }
+
+    val openMemberSwitcher: () -> Unit = {
+        showMemberSwitcherSheet = true
+    }
+
     LaunchedEffect(pendingNavEvent?.token) {
         val event = pendingNavEvent ?: return@LaunchedEffect
         if (reminderNavViewModel.hasConsumed(event.token)) {
@@ -112,7 +133,7 @@ fun BlodyApp(
         val destination = reminderNavViewModel.resolve(event)
         when (destination) {
             is ResolvedReminderDestination.AddRecord -> {
-                navController.navigate(Routes.addRecord(destination.period)) {
+                navController.navigate(Routes.addRecord(destination.period, destination.memberId)) {
                     launchSingleTop = true
                 }
             }
@@ -170,6 +191,7 @@ fun BlodyApp(
                     onEditRecordClick = openEditRecord,
                     onRecordDeleted = { showTip("记录已删除") },
                     onShowMessage = showTip,
+                    onOpenMemberSwitcher = openMemberSwitcher,
                 )
             }
             composable(Routes.TRENDS) {
@@ -185,6 +207,7 @@ fun BlodyApp(
                             Routes.singleDay(days, date.toEpochDay(), recordId),
                         ) { launchSingleTop = true }
                     },
+                    onOpenMemberSwitcher = openMemberSwitcher,
                 )
             }
             composable(
@@ -228,6 +251,7 @@ fun BlodyApp(
                     onEditRecordClick = openEditRecord,
                     onRecordDeleted = { showTip("记录已删除") },
                     onShowMessage = showTip,
+                    onOpenMemberSwitcher = openMemberSwitcher,
                 )
             }
             composable(Routes.PROFILE) {
@@ -242,6 +266,14 @@ fun BlodyApp(
                     onOpenBackup = {
                         navController.navigate(Routes.BACKUP_PRIVACY) { launchSingleTop = true }
                     },
+                    onOpenFamilyMembers = openFamilyMembers,
+                    onOpenMemberSwitcher = openMemberSwitcher,
+                )
+            }
+            composable(Routes.FAMILY_MEMBERS) {
+                FamilyMembersScreen(
+                    onBack = { navController.popBackStack() },
+                    onShowMessage = showTip,
                 )
             }
             composable(Routes.TARGET_SETTINGS) {
@@ -315,6 +347,10 @@ fun BlodyApp(
                         nullable = true
                         defaultValue = null
                     },
+                    navArgument(Routes.ADD_RECORD_MEMBER_ID_ARG) {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    },
                 ),
             ) {
                 AddRecordScreen(
@@ -340,6 +376,50 @@ fun BlodyApp(
                 )
             }
         }
+    }
+
+    if (showMemberSwitcherSheet) {
+        MemberSwitcherBottomSheet(
+            members = memberState.members,
+            activeMemberId = memberState.activeMember.id,
+            onSelectMember = { target ->
+                showMemberSwitcherSheet = false
+                if (target.id != memberState.activeMember.id) {
+                    memberSwitcherViewModel.switchMember(target.id) {
+                        showTip("已切换到「${target.name}」")
+                    }
+                }
+            },
+            onAddMemberClick = {
+                memberSwitcherViewModel.clearAddError()
+                showQuickAddMemberDialog = true
+            },
+            onManageMembersClick = {
+                showMemberSwitcherSheet = false
+                openFamilyMembers()
+            },
+            onDismiss = { showMemberSwitcherSheet = false },
+        )
+    }
+
+    if (showQuickAddMemberDialog) {
+        val nextColor = memberState.members.size % MemberAvatarPalette.size
+        MemberEditDialog(
+            title = "添加成员",
+            initialName = "",
+            initialColorIndex = nextColor,
+            saving = memberState.addDialogSaving,
+            errorMessage = memberState.addDialogError,
+            onClearError = memberSwitcherViewModel::clearAddError,
+            onDismiss = { showQuickAddMemberDialog = false },
+            onSave = { name, colorIndex ->
+                memberSwitcherViewModel.addMember(name, colorIndex) { created ->
+                    showQuickAddMemberDialog = false
+                    showMemberSwitcherSheet = false
+                    showTip("已添加并切换到「${created.name}」")
+                }
+            },
+        )
     }
 }
 

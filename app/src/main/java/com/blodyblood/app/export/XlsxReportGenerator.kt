@@ -94,9 +94,10 @@ object XlsxReportGenerator {
             rowIndex++
         }
 
-        addTitleRow("血糖复诊报告 · 指标汇总")
+        addTitleRow("血糖复诊报告 · ${snapshot.memberName} · 指标汇总")
         addHeaderRow("指标项", "数值", "说明")
 
+        addTextRow("成员", snapshot.memberName, "")
         addTextRow("报告周期", snapshot.dateRangeText, "含首尾共 ${snapshot.spanDays} 天，${snapshot.recordedDaysCount} 天有记录")
         addNumericRow("生成时间", toExcelDateTimeSerial(snapshot.generatedAtMillis, snapshot.zoneId), STYLE_DATETIME, "本机本地时间")
         addTextRow("血糖单位", snapshot.unit.symbol, "")

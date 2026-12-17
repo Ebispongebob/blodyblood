@@ -3,10 +3,13 @@ package com.blodyblood.app.ui.profile
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blodyblood.app.data.model.FamilyMember
 import com.blodyblood.app.data.model.GlucoseUnit
+import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.GlucoseRepository
 import com.blodyblood.app.data.repository.SettingsRepository
 import com.blodyblood.app.data.repository.UserSettings
+import com.blodyblood.app.domain.FamilyMemberLimits
 import com.blodyblood.app.domain.formatGlucose
 import com.blodyblood.app.update.ApkInstallCheckResult
 import com.blodyblood.app.update.AppUpdateManager
@@ -14,11 +17,13 @@ import com.blodyblood.app.update.ReleaseInfo
 import com.blodyblood.app.update.UpdateCheckResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -66,6 +71,14 @@ sealed interface UpdateDialogState {
 }
 
 data class ProfileUiState(
+    val activeMember: FamilyMember = FamilyMember(
+        id = FamilyMemberLimits.DEFAULT_MEMBER_ID,
+        name = FamilyMemberLimits.DEFAULT_MEMBER_NAME,
+        avatarColorIndex = 0,
+        createdAt = 0L,
+        updatedAt = 0L,
+    ),
+    val memberCount: Int = 1,
     val recordedDaysCount: Int = 0,
     val settings: UserSettings = UserSettings(),
     val fastingRangeNumbers: String = "4.4 – 7.0",
@@ -75,10 +88,12 @@ data class ProfileUiState(
     val updateDialog: UpdateDialogState? = null,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     glucoseRepository: GlucoseRepository,
     settingsRepository: SettingsRepository,
+    familyMemberRepository: FamilyMemberRepository,
     private val appUpdateManager: AppUpdateManager,
 ) : ViewModel() {
 
@@ -89,34 +104,41 @@ class ProfileViewModel @Inject constructor(
     private var updateJob: Job? = null
     private var activeOperationId: Long = 0L
 
-    val uiState: StateFlow<ProfileUiState> = combine(
-        glucoseRepository.observeAll(),
-        settingsRepository.settings,
-        timeContextFlow,
-        updateDialogFlow,
-    ) { records, settings, timeCtx, updateDialog ->
-        val recordedDays = records
-            .asSequence()
-            .filter { it.measuredAt <= timeCtx.nowMillis }
-            .map { Instant.ofEpochMilli(it.measuredAt).atZone(timeCtx.zoneId).toLocalDate() }
-            .distinct()
-            .count()
+    val uiState: StateFlow<ProfileUiState> = familyMemberRepository.activeMember
+        .flatMapLatest { member ->
+            combine(
+                familyMemberRepository.members,
+                glucoseRepository.observeByMember(member.id),
+                settingsRepository.observeSettingsForMember(member.id),
+                timeContextFlow,
+                updateDialogFlow,
+            ) { allMembers, records, settings, timeCtx, updateDialog ->
+                val recordedDays = records
+                    .asSequence()
+                    .filter { it.measuredAt <= timeCtx.nowMillis }
+                    .map { Instant.ofEpochMilli(it.measuredAt).atZone(timeCtx.zoneId).toLocalDate() }
+                    .distinct()
+                    .count()
 
-        val unit = settings.unit
-        ProfileUiState(
-            recordedDaysCount = recordedDays,
-            settings = settings,
-            fastingRangeNumbers = "${formatGlucose(settings.fastingLower, unit)} – ${formatGlucose(settings.fastingUpper, unit)}",
-            postMealRangeNumbers = "${formatGlucose(settings.postMealLower, unit)} – ${formatGlucose(settings.postMealUpper, unit)}",
-            unit = unit,
-            currentVersionName = currentVersionName,
-            updateDialog = updateDialog,
+                val unit = settings.unit
+                ProfileUiState(
+                    activeMember = member,
+                    memberCount = allMembers.size.coerceAtLeast(1),
+                    recordedDaysCount = recordedDays,
+                    settings = settings,
+                    fastingRangeNumbers = "${formatGlucose(settings.fastingLower, unit)} – ${formatGlucose(settings.fastingUpper, unit)}",
+                    postMealRangeNumbers = "${formatGlucose(settings.postMealLower, unit)} – ${formatGlucose(settings.postMealUpper, unit)}",
+                    unit = unit,
+                    currentVersionName = currentVersionName,
+                    updateDialog = updateDialog,
+                )
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = ProfileUiState(currentVersionName = currentVersionName),
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = ProfileUiState(currentVersionName = currentVersionName),
-    )
 
     fun refreshTimeContext() {
         timeContextFlow.value = ProfileTimeContext()

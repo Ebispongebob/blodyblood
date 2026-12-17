@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.blodyblood.app.data.model.Period
+import com.blodyblood.app.domain.FamilyMemberLimits
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -36,6 +37,7 @@ enum class PostMealTimerStatus {
 data class PostMealTimerState(
     val status: PostMealTimerStatus = PostMealTimerStatus.IDLE,
     val instanceId: Long = 0L,
+    val memberId: Long = FamilyMemberLimits.DEFAULT_MEMBER_ID,
     val period: Period? = null,
     val startedWallMillis: Long = 0L,
     val dueWallMillis: Long = 0L,
@@ -88,7 +90,7 @@ interface PostMealTimerRepository {
     val notificationPermissionRequested: Flow<Boolean>
 
     suspend fun currentState(): PostMealTimerState
-    suspend fun start(period: Period): PostMealTimerState
+    suspend fun start(period: Period, memberId: Long): PostMealTimerState
     suspend fun markDue(instanceId: Long, notified: Boolean): Boolean
     suspend fun clear(expectedInstanceId: Long? = null): Boolean
     suspend fun markNotificationPermissionRequested()
@@ -109,7 +111,7 @@ class PostMealTimerRepositoryImpl @Inject constructor(
 
     override suspend fun currentState(): PostMealTimerState = toState(dataStore.data.first())
 
-    override suspend fun start(period: Period): PostMealTimerState {
+    override suspend fun start(period: Period, memberId: Long): PostMealTimerState {
         require(period in POST_MEAL_PERIODS) { "餐后计时仅支持早、午、晚餐后时段" }
         val nowWall = System.currentTimeMillis()
         val nowElapsed = SystemClock.elapsedRealtime()
@@ -122,6 +124,7 @@ class PostMealTimerRepositoryImpl @Inject constructor(
             prefs[KEY_LAST_INSTANCE_ID] = nextId
             prefs[KEY_STATUS] = PostMealTimerStatus.RUNNING.name
             prefs[KEY_INSTANCE_ID] = nextId
+            prefs[KEY_MEMBER_ID] = memberId
             prefs[KEY_PERIOD] = period.name
             prefs[KEY_STARTED_WALL] = nowWall
             prefs[KEY_DUE_WALL] = dueWall
@@ -132,6 +135,7 @@ class PostMealTimerRepositoryImpl @Inject constructor(
             created = PostMealTimerState(
                 status = PostMealTimerStatus.RUNNING,
                 instanceId = nextId,
+                memberId = memberId,
                 period = period,
                 startedWallMillis = nowWall,
                 dueWallMillis = dueWall,
@@ -168,6 +172,7 @@ class PostMealTimerRepositoryImpl @Inject constructor(
             }
             prefs[KEY_STATUS] = PostMealTimerStatus.IDLE.name
             prefs.remove(KEY_INSTANCE_ID)
+            prefs.remove(KEY_MEMBER_ID)
             prefs.remove(KEY_PERIOD)
             prefs.remove(KEY_STARTED_WALL)
             prefs.remove(KEY_DUE_WALL)
@@ -204,6 +209,7 @@ class PostMealTimerRepositoryImpl @Inject constructor(
         return PostMealTimerState(
             status = status,
             instanceId = instanceId,
+            memberId = prefs[KEY_MEMBER_ID] ?: FamilyMemberLimits.DEFAULT_MEMBER_ID,
             period = period,
             startedWallMillis = prefs[KEY_STARTED_WALL] ?: 0L,
             dueWallMillis = prefs[KEY_DUE_WALL] ?: 0L,
@@ -220,6 +226,7 @@ class PostMealTimerRepositoryImpl @Inject constructor(
         private val KEY_LAST_INSTANCE_ID = longPreferencesKey("last_instance_id")
         private val KEY_STATUS = stringPreferencesKey("status")
         private val KEY_INSTANCE_ID = longPreferencesKey("instance_id")
+        private val KEY_MEMBER_ID = longPreferencesKey("member_id")
         private val KEY_PERIOD = stringPreferencesKey("period")
         private val KEY_STARTED_WALL = longPreferencesKey("started_wall_millis")
         private val KEY_DUE_WALL = longPreferencesKey("due_wall_millis")

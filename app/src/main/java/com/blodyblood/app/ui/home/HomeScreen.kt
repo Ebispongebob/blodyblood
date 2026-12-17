@@ -89,6 +89,7 @@ import com.blodyblood.app.ui.components.StatusChip
 import com.blodyblood.app.ui.components.StatusLabel
 import com.blodyblood.app.ui.components.drawMorningLakeScenery
 import com.blodyblood.app.ui.history.RecordDetailSheet
+import com.blodyblood.app.ui.members.MemberSwitcherPill
 import com.blodyblood.app.ui.theme.BlodySpacing
 import com.blodyblood.app.ui.theme.KeyReadingTextStyle
 import com.blodyblood.app.ui.theme.LocalBlodyColors
@@ -170,6 +171,7 @@ fun HomeScreen(
     onEditRecordClick: (Long) -> Unit,
     onRecordDeleted: () -> Unit,
     onShowMessage: (String) -> Unit,
+    onOpenMemberSwitcher: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -180,6 +182,11 @@ fun HomeScreen(
 
     var showTargetInfoSheet by remember { mutableStateOf(false) }
     var selectedRecords by remember { mutableStateOf<List<HomeRecordItem>>(emptyList()) }
+
+    LaunchedEffect(state.activeMember.id) {
+        selectedRecords = emptyList()
+        showTargetInfoSheet = false
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -225,6 +232,7 @@ fun HomeScreen(
             onAddRecordClick = onAddRecordClick,
             onCalendarClick = onCalendarClick,
             onReminderClick = onReminderClick,
+            onOpenMemberSwitcher = onOpenMemberSwitcher,
         )
 
         Column(
@@ -292,6 +300,7 @@ private fun HomeLakeHero(
     onAddRecordClick: () -> Unit,
     onCalendarClick: () -> Unit,
     onReminderClick: () -> Unit,
+    onOpenMemberSwitcher: () -> Unit,
 ) {
     val sceneryColors = remember(palette) {
         MorningLakeSceneryColors(
@@ -325,12 +334,22 @@ private fun HomeLakeHero(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = "今日血糖",
-                style = MaterialTheme.typography.headlineMedium,
-                color = palette.heroText,
+            Row(
                 modifier = Modifier.weight(1f),
-            )
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "今日血糖",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = palette.heroText,
+                    maxLines = 1,
+                )
+                MemberSwitcherPill(
+                    member = state.activeMember,
+                    onClick = onOpenMemberSwitcher,
+                )
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = onCalendarClick,

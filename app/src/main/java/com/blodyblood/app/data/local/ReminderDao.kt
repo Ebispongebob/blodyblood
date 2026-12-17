@@ -14,14 +14,26 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders ORDER BY hour ASC, minute ASC, id ASC")
     fun observeAll(): Flow<List<Reminder>>
 
+    @Query("SELECT * FROM reminders WHERE member_id = :memberId ORDER BY hour ASC, minute ASC, id ASC")
+    fun observeByMember(memberId: Long): Flow<List<Reminder>>
+
     @Query("SELECT * FROM reminders ORDER BY hour ASC, minute ASC, id ASC")
     suspend fun getAllSnapshot(): List<Reminder>
+
+    @Query("SELECT * FROM reminders WHERE member_id = :memberId ORDER BY hour ASC, minute ASC, id ASC")
+    suspend fun getSnapshotByMember(memberId: Long): List<Reminder>
 
     @Query("SELECT * FROM reminders WHERE enabled = 1 ORDER BY hour ASC, minute ASC, id ASC")
     suspend fun getEnabled(): List<Reminder>
 
     @Query("SELECT * FROM reminders WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): Reminder?
+
+    @Query("SELECT COUNT(*) FROM reminders WHERE member_id = :memberId AND type != 'POST_MEAL_TIMER'")
+    suspend fun countScheduledByMember(memberId: Long): Int
+
+    @Query("SELECT member_id AS memberId, COUNT(*) AS count FROM reminders WHERE type != 'POST_MEAL_TIMER' GROUP BY member_id")
+    fun observeScheduledCountsByMember(): Flow<List<MemberCountRow>>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(reminder: Reminder): Long
@@ -37,4 +49,7 @@ interface ReminderDao {
 
     @Query("DELETE FROM reminders WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM reminders WHERE member_id = :memberId")
+    suspend fun deleteByMember(memberId: Long)
 }

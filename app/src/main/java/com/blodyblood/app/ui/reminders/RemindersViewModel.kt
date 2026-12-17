@@ -4,13 +4,16 @@ import android.content.Context
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blodyblood.app.data.model.FamilyMember
 import com.blodyblood.app.data.model.Period
 import com.blodyblood.app.data.model.Reminder
 import com.blodyblood.app.data.model.ReminderType
+import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.PostMealTimerRepository
 import com.blodyblood.app.data.repository.PostMealTimerState
 import com.blodyblood.app.data.repository.PostMealTimerStatus
 import com.blodyblood.app.data.repository.ReminderRepository
+import com.blodyblood.app.domain.FamilyMemberLimits
 import com.blodyblood.app.reminder.ReminderAlarmScheduler
 import com.blodyblood.app.reminder.ReminderDeliveryStore
 import com.blodyblood.app.reminder.ReminderNotificationHelper
@@ -19,16 +22,27 @@ import com.blodyblood.app.reminder.ReminderPermissionStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class RemindersUiState(
+    val activeMember: FamilyMember = FamilyMember(
+        id = FamilyMemberLimits.DEFAULT_MEMBER_ID,
+        name = FamilyMemberLimits.DEFAULT_MEMBER_NAME,
+        avatarColorIndex = 0,
+        createdAt = 0L,
+        updatedAt = 0L,
+    ),
     val timerState: PostMealTimerState = PostMealTimerState(),
+    val timerOwnerName: String? = null,
+    val isTimerOwnedByActiveMember: Boolean = true,
     val reminders: List<Reminder> = emptyList(),
     val enabledCount: Int = 0,
     val permissionStatus: ReminderPermissionStatus = ReminderPermissionStatus(
@@ -44,10 +58,12 @@ data class RemindersUiState(
     val timerBusy: Boolean = false,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class RemindersViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val reminderRepository: ReminderRepository,
+    private val familyMemberRepository: FamilyMemberRepository,
     private val postMealTimerRepository: PostMealTimerRepository,
     private val scheduler: ReminderAlarmScheduler,
     private val deliveryStore: ReminderDeliveryStore,
@@ -57,28 +73,45 @@ class RemindersViewModel @Inject constructor(
     private val busyReminderIdsFlow = MutableStateFlow<Set<Long>>(emptySet())
     private val timerBusyFlow = MutableStateFlow(false)
 
-    val uiState: StateFlow<RemindersUiState> = combine(
-        reminderRepository.observeAll(),
-        postMealTimerRepository.state,
-        permissionStatusFlow,
-        postMealTimerRepository.notificationPermissionRequested,
-        combine(busyReminderIdsFlow, timerBusyFlow) { busyIds, timerBusy -> busyIds to timerBusy },
-    ) { allReminders, timerState, permStatus, permRequested, (busyIds, timerBusy) ->
-        val scheduled = allReminders.filter { it.type != ReminderType.POST_MEAL_TIMER }
-        RemindersUiState(
-            timerState = timerState,
-            reminders = scheduled,
-            enabledCount = scheduled.count { it.enabled },
-            permissionStatus = permStatus,
-            notificationPermissionRequested = permRequested,
-            busyReminderIds = busyIds,
-            timerBusy = timerBusy,
+    val uiState: StateFlow<RemindersUiState> = familyMemberRepository.activeMember
+        .flatMapLatest { member ->
+            combine(
+                reminderRepository.observeByMember(member.id),
+                familyMemberRepository.members,
+                postMealTimerRepository.state,
+                permissionStatusFlow,
+                combine(
+                    postMealTimerRepository.notificationPermissionRequested,
+                    busyReminderIdsFlow,
+                    timerBusyFlow,
+                ) { permRequested, busyIds, timerBusy -> Triple(permRequested, busyIds, timerBusy) },
+            ) { allReminders, allMembers, timerState, permStatus, (permRequested, busyIds, timerBusy) ->
+                val scheduled = allReminders.filter { it.type != ReminderType.POST_MEAL_TIMER }
+                val ownerName = if (timerState.isActive) {
+                    allMembers.firstOrNull { it.id == timerState.memberId }?.name
+                } else {
+                    null
+                }
+                val ownedByActive = !timerState.isActive || timerState.memberId == member.id
+                RemindersUiState(
+                    activeMember = member,
+                    timerState = timerState,
+                    timerOwnerName = ownerName,
+                    isTimerOwnedByActiveMember = ownedByActive,
+                    reminders = scheduled,
+                    enabledCount = scheduled.count { it.enabled },
+                    permissionStatus = permStatus,
+                    notificationPermissionRequested = permRequested,
+                    busyReminderIds = busyIds,
+                    timerBusy = timerBusy,
+                )
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = RemindersUiState(permissionStatus = permissionStatusFlow.value),
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = RemindersUiState(permissionStatus = permissionStatusFlow.value),
-    )
 
     fun currentBootCount(): Int = postMealTimerRepository.currentBootCount()
 
@@ -111,10 +144,13 @@ class RemindersViewModel @Inject constructor(
                     notified = true,
                 )
                 if (firstDue) {
+                    val memberName = runCatching { familyMemberRepository.getById(current.memberId)?.name }.getOrNull()
                     ReminderNotificationHelper.showPostMealDue(
                         context = context,
                         period = current.period,
                         instanceId = current.instanceId,
+                        memberId = current.memberId,
+                        memberName = memberName,
                     )
                 }
             }
@@ -129,8 +165,16 @@ class RemindersViewModel @Inject constructor(
         timerBusyFlow.value = true
         viewModelScope.launch {
             try {
+                val activeMember = familyMemberRepository.getActiveMember()
+                val existingTimer = postMealTimerRepository.currentState()
+                if (existingTimer.isActive && existingTimer.memberId != activeMember.id) {
+                    val ownerName = runCatching { familyMemberRepository.getById(existingTimer.memberId)?.name }
+                        .getOrNull() ?: "其他成员"
+                    onMessage("${ownerName} 的餐后计时进行中，请先处理后再开启新计时")
+                    return@launch
+                }
                 scheduler.cancelPostMealTimer()
-                val started = postMealTimerRepository.start(period)
+                val started = postMealTimerRepository.start(period, activeMember.id)
                 val scheduleResult = scheduler.schedulePostMealTimer(started)
                 val perm = ReminderPermissionHelper.inspect(context)
                 permissionStatusFlow.value = perm

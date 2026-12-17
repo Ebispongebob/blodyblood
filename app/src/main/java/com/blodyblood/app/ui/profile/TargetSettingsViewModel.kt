@@ -3,8 +3,11 @@ package com.blodyblood.app.ui.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blodyblood.app.data.model.GlucoseUnit
+import com.blodyblood.app.data.repository.FamilyMemberRepository
+import com.blodyblood.app.data.repository.MemberTargets
 import com.blodyblood.app.data.repository.SettingsRepository
 import com.blodyblood.app.data.repository.UserSettings
+import com.blodyblood.app.domain.FamilyMemberLimits
 import com.blodyblood.app.domain.GlucoseThresholds
 import com.blodyblood.app.domain.TargetField
 import com.blodyblood.app.domain.TargetValidationError
@@ -33,6 +36,8 @@ data class TargetFieldDraft(
 
 data class TargetSettingsUiState(
     val loading: Boolean = true,
+    val memberId: Long = FamilyMemberLimits.DEFAULT_MEMBER_ID,
+    val memberName: String = FamilyMemberLimits.DEFAULT_MEMBER_NAME,
     val savedSettings: UserSettings = UserSettings(),
     val unit: GlucoseUnit = GlucoseUnit.MMOL,
     val fastingLower: TargetFieldDraft = TargetFieldDraft(),
@@ -73,6 +78,7 @@ private data class ResolvedTargetQuad(
 @HiltViewModel
 class TargetSettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
+    private val familyMemberRepository: FamilyMemberRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TargetSettingsUiState())
@@ -80,9 +86,15 @@ class TargetSettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val initial = runCatching { settingsRepository.settings.first() }.getOrDefault(UserSettings())
+            val member = runCatching { familyMemberRepository.getActiveMember() }.getOrNull()
+            val memberId = member?.id ?: FamilyMemberLimits.DEFAULT_MEMBER_ID
+            val memberName = member?.name ?: FamilyMemberLimits.DEFAULT_MEMBER_NAME
+            val initial = runCatching { settingsRepository.getSettingsForMember(memberId) }
+                .getOrDefault(UserSettings())
             _uiState.value = TargetSettingsUiState(
                 loading = false,
+                memberId = memberId,
+                memberName = memberName,
                 savedSettings = initial,
                 unit = initial.unit,
                 fastingLower = fieldDraftFor(initial.fastingLower, initial.unit),
@@ -154,11 +166,14 @@ class TargetSettingsViewModel @Inject constructor(
         _uiState.update { it.copy(saving = true, errorField = null, errorMessage = null) }
         viewModelScope.launch {
             try {
-                settingsRepository.updateTargetsAndUnit(
-                    fastingLower = resolved.fastingLower,
-                    fastingUpper = resolved.fastingUpper,
-                    postMealLower = resolved.postMealLower,
-                    postMealUpper = resolved.postMealUpper,
+                settingsRepository.updateTargetsAndUnitForMember(
+                    memberId = state.memberId,
+                    targets = MemberTargets(
+                        fastingLower = resolved.fastingLower,
+                        fastingUpper = resolved.fastingUpper,
+                        postMealLower = resolved.postMealLower,
+                        postMealUpper = resolved.postMealUpper,
+                    ),
                     unit = state.unit,
                 )
                 val saved = UserSettings(

@@ -226,7 +226,7 @@ fun BackupPrivacyScreen(
                 },
                 text = {
                     Text(
-                        text = "已保存 ${dialog.recordCount} 条血糖记录、${dialog.reminderCount} 条定时提醒以及当前控糖目标和单位。请妥善保管备份密码。",
+                        text = "已保存全部 ${dialog.memberCount} 位家庭成员的 ${dialog.recordCount} 条血糖记录、${dialog.reminderCount} 条定时提醒以及控糖目标和单位。请妥善保管备份密码。",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 },
@@ -253,10 +253,11 @@ fun BackupPrivacyScreen(
                     )
                 },
                 text = {
+                    val memberPart = if (dialog.addedMembers > 0) "新增 ${dialog.addedMembers} 位成员、" else ""
                     val settingsNote = if (dialog.appliedSettings) {
                         "已恢复备份中的控糖目标和单位。"
                     } else {
-                        "已保留当前控糖目标和单位。"
+                        "已保留现有成员控糖目标与全局单位。"
                     }
                     val reminderNote = if (dialog.addedReminders > 0) {
                         "新增的定时提醒默认关闭，可在提醒页核对后开启。"
@@ -264,7 +265,7 @@ fun BackupPrivacyScreen(
                         ""
                     }
                     Text(
-                        text = "新增 ${dialog.addedRecords} 条血糖记录、${dialog.addedReminders} 条定时提醒。$settingsNote$reminderNote",
+                        text = "${memberPart}新增 ${dialog.addedRecords} 条血糖记录、${dialog.addedReminders} 条定时提醒。$settingsNote$reminderNote",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 },
@@ -292,8 +293,9 @@ fun BackupPrivacyScreen(
                 },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val memberPart = if (dialog.addedMembers > 0) " ${dialog.addedMembers} 位成员、" else ""
                         Text(
-                            text = "已导入 ${dialog.addedRecords} 条血糖记录、${dialog.addedReminders} 条定时提醒，但控糖目标与单位未能恢复。可立即重试恢复设置，不会重复导入记录。",
+                            text = "已导入${memberPart}${dialog.addedRecords} 条血糖记录、${dialog.addedReminders} 条定时提醒，但控糖目标与单位未能完全恢复。可立即重试恢复设置，不会重复导入记录。",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         if (!dialog.retryError.isNullOrBlank()) {
@@ -381,7 +383,7 @@ private fun BackupHomeContent(
                     )
                 }
                 Text(
-                    text = "保存血糖记录、定时提醒、控糖目标和单位。备份包含备注与关联事件。",
+                    text = "将备份全部家庭成员（共 ${state.memberCount} 位成员、${state.recordCount} 条记录、${state.reminderCount} 条提醒），包含各自控糖目标、单位、备注与关联事件。",
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.secondary,
                 )
@@ -393,6 +395,11 @@ private fun BackupHomeContent(
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    StatKeyValueRow(
+                        label = "家庭成员",
+                        value = "${state.memberCount} 位",
+                        palette = palette,
+                    )
                     StatKeyValueRow(
                         label = "血糖记录",
                         value = "${state.recordCount} 条",
@@ -591,6 +598,21 @@ private fun BackupVerifyContent(
                         ),
                         color = palette.secondary,
                     )
+                    if (plan.payload.isLegacyV1 && !plan.targetMemberNameForV1.isNullOrBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(palette.active)
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = "旧版单人备份将恢复到当前成员：${plan.targetMemberNameForV1}",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                color = palette.teal,
+                            )
+                        }
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -599,6 +621,13 @@ private fun BackupVerifyContent(
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        if (!plan.payload.isLegacyV1) {
+                            StatKeyValueRow(
+                                label = "家庭成员",
+                                value = "共 ${plan.totalMembersInBackup} 位（将新增 ${plan.newMembers.size} 位）",
+                                palette = palette,
+                            )
+                        }
                         StatKeyValueRow(
                             label = "血糖记录",
                             value = "${plan.totalRecordsInBackup} 条",
@@ -647,7 +676,7 @@ private fun BackupVerifyContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "恢复目标与单位",
+                            text = "同时恢复控糖目标与单位",
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.SemiBold,
                             ),
@@ -668,12 +697,12 @@ private fun BackupVerifyContent(
                                 uncheckedBorderColor = palette.disabledTrack,
                             ),
                             modifier = Modifier.semantics {
-                                contentDescription = "恢复目标与单位"
+                                contentDescription = "同时恢复控糖目标与单位"
                             },
                         )
                     }
                     Text(
-                        text = "${state.backupFastingRangeText}\n${state.backupPostMealRangeText}",
+                        text = state.backupSettingsDescription,
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontFeatureSettings = "tnum",
                         ),

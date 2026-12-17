@@ -9,8 +9,10 @@ import com.blodyblood.app.data.model.Reminder
 import com.blodyblood.app.data.model.ReminderSound
 import com.blodyblood.app.data.model.ReminderType
 import com.blodyblood.app.data.model.RepeatMask
+import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.PostMealTimerRepository
 import com.blodyblood.app.data.repository.ReminderRepository
+import com.blodyblood.app.domain.FamilyMemberLimits
 import com.blodyblood.app.domain.preselectPeriod
 import com.blodyblood.app.reminder.ReminderAlarmScheduler
 import com.blodyblood.app.reminder.ReminderDeliveryStore
@@ -34,6 +36,8 @@ data class ReminderEditorUiState(
     val isEditMode: Boolean = false,
     val loading: Boolean = false,
     val loadFailed: Boolean = false,
+    val memberId: Long = FamilyMemberLimits.DEFAULT_MEMBER_ID,
+    val memberName: String = FamilyMemberLimits.DEFAULT_MEMBER_NAME,
     val originalReminder: Reminder? = null,
     val hour: Int = 7,
     val minute: Int = 30,
@@ -99,6 +103,7 @@ class ReminderEditorViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle,
     private val reminderRepository: ReminderRepository,
+    private val familyMemberRepository: FamilyMemberRepository,
     private val postMealTimerRepository: PostMealTimerRepository,
     private val scheduler: ReminderAlarmScheduler,
     private val deliveryStore: ReminderDeliveryStore,
@@ -145,6 +150,8 @@ class ReminderEditorViewModel @Inject constructor(
                         )
                     }
                 } else {
+                    val owner = runCatching { familyMemberRepository.getById(existing.memberId) }.getOrNull()
+                    val ownerName = owner?.name ?: FamilyMemberLimits.DEFAULT_MEMBER_NAME
                     val medName = existing.medicineName.orEmpty()
                     val doseStr = existing.dose.orEmpty()
                     val sound = existing.soundEnabled
@@ -152,6 +159,8 @@ class ReminderEditorViewModel @Inject constructor(
                         it.copy(
                             loading = false,
                             loadFailed = false,
+                            memberId = existing.memberId,
+                            memberName = ownerName,
                             originalReminder = existing,
                             hour = existing.hour,
                             minute = existing.minute,
@@ -175,6 +184,16 @@ class ReminderEditorViewModel @Inject constructor(
                             initialSoundEnabled = sound,
                             initialVibrateEnabled = existing.vibrate,
                             initialEnabled = existing.enabled,
+                        )
+                    }
+                }
+            } else {
+                val active = runCatching { familyMemberRepository.getActiveMember() }.getOrNull()
+                if (active != null) {
+                    _uiState.update {
+                        it.copy(
+                            memberId = active.id,
+                            memberName = active.name,
                         )
                     }
                 }
@@ -364,6 +383,7 @@ class ReminderEditorViewModel @Inject constructor(
                     reminderRepository.update(savedReminder)
                 } else {
                     val newReminder = Reminder(
+                        memberId = state.memberId,
                         type = state.type,
                         title = cleanTitle,
                         hour = state.hour,

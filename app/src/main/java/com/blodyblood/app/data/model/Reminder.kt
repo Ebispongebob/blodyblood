@@ -2,13 +2,19 @@ package com.blodyblood.app.data.model
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.time.DayOfWeek
 
-@Entity(tableName = "reminders")
+@Entity(
+    tableName = "reminders",
+    indices = [Index(value = ["member_id", "enabled"])],
+)
 data class Reminder(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
+    @ColumnInfo(name = "member_id", defaultValue = "1")
+    val memberId: Long = 1L,
     @ColumnInfo(name = "type")
     val type: ReminderType,
     @ColumnInfo(name = "title")

@@ -4,10 +4,13 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blodyblood.app.data.model.FamilyMember
 import com.blodyblood.app.data.model.GlucoseRecord
+import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.GlucoseRepository
 import com.blodyblood.app.data.repository.SettingsRepository
 import com.blodyblood.app.data.repository.UserSettings
+import com.blodyblood.app.domain.FamilyMemberLimits
 import com.blodyblood.app.export.ExportDateFormats
 import com.blodyblood.app.export.ExportFileManager
 import com.blodyblood.app.export.ExportFormat
@@ -20,6 +23,8 @@ import com.blodyblood.app.export.validateCustomDateRange
 import com.blodyblood.app.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -80,6 +86,13 @@ private data class GenerationUiState(
 )
 
 data class ExportReportUiState(
+    val activeMember: FamilyMember = FamilyMember(
+        id = FamilyMemberLimits.DEFAULT_MEMBER_ID,
+        name = FamilyMemberLimits.DEFAULT_MEMBER_NAME,
+        avatarColorIndex = 0,
+        createdAt = 0L,
+        updatedAt = 0L,
+    ),
     val step: ExportStep = ExportStep.CONFIG,
     val isLoading: Boolean = true,
     val loadError: String? = null,
@@ -103,11 +116,13 @@ data class ExportReportUiState(
         get() = !isLoading && loadError == null && recordCount > 0 && !generating
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ExportReportViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val glucoseRepository: GlucoseRepository,
     private val settingsRepository: SettingsRepository,
+    private val familyMemberRepository: FamilyMemberRepository,
     val fileManager: ExportFileManager,
 ) : ViewModel() {
 
@@ -127,30 +142,51 @@ class ExportReportViewModel @Inject constructor(
     private val generationFlow = MutableStateFlow(GenerationUiState())
     private val recordsStateFlow = MutableStateFlow<RecordsLoadState>(RecordsLoadState.Loading)
     private val latestSettingsFlow = MutableStateFlow(UserSettings())
+    private val activeMemberFlow = MutableStateFlow(
+        FamilyMember(
+            id = FamilyMemberLimits.DEFAULT_MEMBER_ID,
+            name = FamilyMemberLimits.DEFAULT_MEMBER_NAME,
+            avatarColorIndex = 0,
+            createdAt = 0L,
+            updatedAt = 0L,
+        ),
+    )
     private val generationCounter = AtomicLong(0L)
+    private var recordsJob: Job? = null
+    private var settingsJob: Job? = null
 
     init {
-        observeRecords()
-        observeSettings()
+        observeMemberAndData()
         scheduleAutoRefresh()
     }
 
-    private fun observeRecords() {
-        viewModelScope.launch {
-            recordsStateFlow.value = RecordsLoadState.Loading
-            glucoseRepository.observeAll()
-                .map<List<GlucoseRecord>, RecordsLoadState> { RecordsLoadState.Loaded(it) }
-                .catch { emit(RecordsLoadState.Error("读取记录失败，请稍后重试")) }
+    private fun observeMemberAndData() {
+        recordsJob?.cancel()
+        settingsJob?.cancel()
+        recordsJob = viewModelScope.launch {
+            var lastMemberId: Long? = null
+            familyMemberRepository.activeMember
+                .flatMapLatest { member ->
+                    activeMemberFlow.value = member
+                    if (lastMemberId != null && lastMemberId != member.id) {
+                        invalidateArtifact()
+                    }
+                    lastMemberId = member.id
+                    recordsStateFlow.value = RecordsLoadState.Loading
+                    glucoseRepository.observeByMember(member.id)
+                        .map<List<GlucoseRecord>, RecordsLoadState> { RecordsLoadState.Loaded(it) }
+                        .catch { emit(RecordsLoadState.Error("读取记录失败，请稍后重试")) }
+                }
                 .collect { state ->
                     recordsStateFlow.value = state
                 }
         }
-    }
-
-    private fun observeSettings() {
-        viewModelScope.launch {
-            settingsRepository.settings
-                .catch {  }
+        settingsJob = viewModelScope.launch {
+            familyMemberRepository.activeMember
+                .flatMapLatest { member ->
+                    settingsRepository.observeSettingsForMember(member.id)
+                }
+                .catch { }
                 .collect { settings ->
                     val prev = latestSettingsFlow.value
                     latestSettingsFlow.value = settings
@@ -184,18 +220,26 @@ class ExportReportViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<ExportReportUiState> = combine(
+        activeMemberFlow,
         recordsStateFlow,
         latestSettingsFlow,
         timeContextFlow,
         configFlow,
         generationFlow,
-    ) { loadState, settings, ctx, config, gen ->
+    ) { values ->
+        val member = values[0] as FamilyMember
+        val loadState = values[1] as RecordsLoadState
+        val settings = values[2] as UserSettings
+        val ctx = values[3] as ExportTimeContext
+        val config = values[4] as ExportConfigSelection
+        val gen = values[5] as GenerationUiState
         val (startDate, endDate) = resolveDateBounds(config, ctx.today)
         val dateRangeText =
             "${startDate.format(ExportDateFormats.SLASH_FULL)} – ${endDate.format(ExportDateFormats.SLASH_FULL)}"
 
         when (loadState) {
             RecordsLoadState.Loading -> ExportReportUiState(
+                activeMember = member,
                 step = gen.step,
                 isLoading = true,
                 loadError = null,
@@ -213,6 +257,7 @@ class ExportReportViewModel @Inject constructor(
                 activeArtifact = gen.activeArtifact,
             )
             is RecordsLoadState.Error -> ExportReportUiState(
+                activeMember = member,
                 step = gen.step,
                 isLoading = false,
                 loadError = loadState.message,
@@ -244,6 +289,7 @@ class ExportReportViewModel @Inject constructor(
                     .size
 
                 ExportReportUiState(
+                    activeMember = member,
                     step = gen.step,
                     isLoading = false,
                     loadError = null,
@@ -278,7 +324,7 @@ class ExportReportViewModel @Inject constructor(
     }
 
     fun retryLoad() {
-        observeRecords()
+        observeMemberAndData()
     }
 
     fun selectPreset(preset: ExportPresetRange) {
@@ -336,7 +382,10 @@ class ExportReportViewModel @Inject constructor(
         val settings = latestSettingsFlow.value
         val (startDate, endDate) = resolveDateBounds(config, ctx.today)
 
+        val member = activeMemberFlow.value
         val snapshot = buildExportSnapshot(
+            memberId = member.id,
+            memberName = member.name,
             allRecords = loaded.records,
             settings = settings,
             startDate = startDate,

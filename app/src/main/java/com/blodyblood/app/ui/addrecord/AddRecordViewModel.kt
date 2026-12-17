@@ -9,9 +9,11 @@ import com.blodyblood.app.data.model.GlucoseUnit
 import com.blodyblood.app.data.model.Period
 import com.blodyblood.app.data.model.RecordSource
 import com.blodyblood.app.data.model.RecordTagType
+import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.GlucoseRepository
 import com.blodyblood.app.data.repository.SettingsRepository
 import com.blodyblood.app.data.repository.UserSettings
+import com.blodyblood.app.domain.FamilyMemberLimits
 import com.blodyblood.app.domain.GlucoseStatus
 import com.blodyblood.app.domain.GlucoseThresholds
 import com.blodyblood.app.domain.classifyGlucose
@@ -20,6 +22,7 @@ import com.blodyblood.app.domain.isValidInput
 import com.blodyblood.app.domain.preselectPeriod
 import com.blodyblood.app.domain.targetRangeFor
 import com.blodyblood.app.domain.toStorageMmol
+import com.blodyblood.app.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +38,8 @@ data class AddRecordUiState(
     val isEditMode: Boolean = false,
     val loading: Boolean = false,
     val loadFailed: Boolean = false,
+    val memberId: Long = FamilyMemberLimits.DEFAULT_MEMBER_ID,
+    val memberName: String = FamilyMemberLimits.DEFAULT_MEMBER_NAME,
     val originalRecord: GlucoseRecord? = null,
     val initialInput: String = "",
     val initialUnit: GlucoseUnit = GlucoseUnit.MMOL,
@@ -130,12 +135,15 @@ class AddRecordViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val glucoseRepository: GlucoseRepository,
     private val settingsRepository: SettingsRepository,
+    private val familyMemberRepository: FamilyMemberRepository,
 ) : ViewModel() {
 
-    private val editRecordId: Long? = savedStateHandle.get<Long>("recordId")?.takeIf { it > 0L }
+    private val editRecordId: Long? = savedStateHandle.get<Long>(Routes.EDIT_RECORD_ARG)?.takeIf { it > 0L }
     private val isEditMode: Boolean = editRecordId != null
-    private val presetPeriod: Period? = savedStateHandle.get<String>("period")
+    private val presetPeriod: Period? = savedStateHandle.get<String>(Routes.ADD_RECORD_PERIOD_ARG)
         ?.let { raw -> Period.entries.firstOrNull { it.name == raw } }
+    private val lockedMemberId: Long? = savedStateHandle.get<Long>(Routes.ADD_RECORD_MEMBER_ID_ARG)
+        ?.takeIf { it > 0L }
 
     private val initialNow: Long = System.currentTimeMillis()
     private val initialCalendar = Calendar.getInstance().apply { timeInMillis = initialNow }
@@ -163,47 +171,75 @@ class AddRecordViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             if (isEditMode && editRecordId != null) {
-                val initialSettings = settingsRepository.settings.first()
                 val existing = runCatching { glucoseRepository.getById(editRecordId) }.getOrNull()
                 if (existing == null) {
+                    val active = runCatching { familyMemberRepository.getActiveMember() }.getOrNull()
+                    val fallbackId = active?.id ?: FamilyMemberLimits.DEFAULT_MEMBER_ID
+                    val fallbackName = active?.name ?: FamilyMemberLimits.DEFAULT_MEMBER_NAME
+                    val initialSettings = settingsRepository.getSettingsForMember(fallbackId)
                     _uiState.update {
                         it.copy(
                             loading = false,
                             loadFailed = true,
+                            memberId = fallbackId,
+                            memberName = fallbackName,
                             settings = initialSettings,
                             unit = initialSettings.unit,
                             errorMessage = "未找到该条记录",
                         )
                     }
-                } else {
-                    val formattedInput = formatGlucose(existing.valueMmol, initialSettings.unit)
-                    val parsedTags = GlucoseRecordTags.deserialize(existing.tagsJson)
-                        .associate { (type, detail) -> type to detail }
-                    _uiState.update {
-                        it.copy(
-                            loading = false,
-                            loadFailed = false,
-                            originalRecord = existing,
-                            settings = initialSettings,
-                            unit = initialSettings.unit,
-                            initialInput = formattedInput,
-                            initialUnit = initialSettings.unit,
-                            initialPeriod = existing.period,
-                            initialMeasuredAtMillis = existing.measuredAt,
-                            initialNote = existing.note,
-                            initialTagDetails = parsedTags,
-                            input = formattedInput,
-                            period = existing.period,
-                            measuredAtMillis = existing.measuredAt,
-                            note = existing.note,
-                            tagDetails = parsedTags,
-                        )
+                    return@launch
+                }
+                val owner = runCatching { familyMemberRepository.getById(existing.memberId) }.getOrNull()
+                val ownerName = owner?.name ?: FamilyMemberLimits.DEFAULT_MEMBER_NAME
+                val initialSettings = settingsRepository.getSettingsForMember(existing.memberId)
+                val formattedInput = formatGlucose(existing.valueMmol, initialSettings.unit)
+                val parsedTags = GlucoseRecordTags.deserialize(existing.tagsJson)
+                    .associate { (type, detail) -> type to detail }
+                _uiState.update {
+                    it.copy(
+                        loading = false,
+                        loadFailed = false,
+                        memberId = existing.memberId,
+                        memberName = ownerName,
+                        originalRecord = existing,
+                        settings = initialSettings,
+                        unit = initialSettings.unit,
+                        initialInput = formattedInput,
+                        initialUnit = initialSettings.unit,
+                        initialPeriod = existing.period,
+                        initialMeasuredAtMillis = existing.measuredAt,
+                        initialNote = existing.note,
+                        initialTagDetails = parsedTags,
+                        input = formattedInput,
+                        period = existing.period,
+                        measuredAtMillis = existing.measuredAt,
+                        note = existing.note,
+                        tagDetails = parsedTags,
+                    )
+                }
+                settingsRepository.observeSettingsForMember(existing.memberId).collect { settings ->
+                    _uiState.update { state ->
+                        state.copy(settings = settings, unit = settings.unit)
                     }
                 }
-            }
-            settingsRepository.settings.collect { settings ->
+            } else {
+                val targetMember = lockedMemberId?.let { id ->
+                    runCatching { familyMemberRepository.getById(id) }.getOrNull()
+                } ?: familyMemberRepository.getActiveMember()
+                val initialSettings = settingsRepository.getSettingsForMember(targetMember.id)
                 _uiState.update { state ->
-                    state.copy(settings = settings, unit = settings.unit)
+                    state.copy(
+                        memberId = targetMember.id,
+                        memberName = targetMember.name,
+                        settings = initialSettings,
+                        unit = initialSettings.unit,
+                    )
+                }
+                settingsRepository.observeSettingsForMember(targetMember.id).collect { settings ->
+                    _uiState.update { state ->
+                        state.copy(settings = settings, unit = settings.unit)
+                    }
                 }
             }
         }
@@ -291,6 +327,7 @@ class AddRecordViewModel @Inject constructor(
             } else {
                 isUpdate = false
                 recordToSave = GlucoseRecord(
+                    memberId = snapshot.memberId,
                     valueMmol = mmol,
                     period = snapshot.period,
                     measuredAt = snapshot.measuredAtMillis,

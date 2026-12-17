@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
+import com.blodyblood.app.data.local.FamilyMemberDao
 import com.blodyblood.app.data.model.Reminder
 import com.blodyblood.app.data.model.ReminderType
 import com.blodyblood.app.data.repository.PostMealTimerRepository
@@ -27,6 +28,7 @@ data class ScheduleResult(
 class ReminderAlarmScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val reminderRepository: ReminderRepository,
+    private val familyMemberDao: FamilyMemberDao,
     private val postMealTimerRepository: PostMealTimerRepository,
     private val deliveryStore: ReminderDeliveryStore,
 ) {
@@ -148,10 +150,13 @@ class ReminderAlarmScheduler @Inject constructor(
                     notified = true,
                 )
                 if (shouldNotify) {
+                    val memberName = runCatching { familyMemberDao.getById(timerState.memberId)?.name }.getOrNull()
                     ReminderNotificationHelper.showPostMealDue(
                         context = context,
                         period = timerState.period,
                         instanceId = timerState.instanceId,
+                        memberId = timerState.memberId,
+                        memberName = memberName,
                     )
                 }
             } else {

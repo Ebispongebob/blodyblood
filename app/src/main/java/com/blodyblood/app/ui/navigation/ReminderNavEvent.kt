@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.lifecycle.ViewModel
 import com.blodyblood.app.data.model.Period
 import com.blodyblood.app.data.model.ReminderType
+import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.POST_MEAL_PERIODS
 import com.blodyblood.app.data.repository.PostMealTimerRepository
 import com.blodyblood.app.data.repository.ReminderRepository
@@ -20,12 +21,15 @@ sealed interface ReminderNavEvent {
     data class OpenAddRecord(
         override val token: String,
         val period: Period?,
+        val reminderId: Long?,
+        val memberId: Long?,
     ) : ReminderNavEvent
 
     data class OpenPostMealRecord(
         override val token: String,
         val period: Period,
         val timerInstanceId: Long,
+        val memberId: Long?,
     ) : ReminderNavEvent
 
     data class OpenReminderEdit(
@@ -42,12 +46,21 @@ sealed interface ReminderNavEvent {
             val token = intent.getStringExtra(ReminderNotificationHelper.EXTRA_EVENT_TOKEN)
                 ?.takeIf { it.isNotBlank() }
                 ?: return null
+            val memberId = intent.getLongExtra(ReminderNotificationHelper.EXTRA_MEMBER_ID, -1L)
+                .takeIf { it > 0L }
 
             return when (action) {
                 ReminderNotificationHelper.NAV_ADD_RECORD -> {
                     val period = intent.getStringExtra(ReminderNotificationHelper.EXTRA_PERIOD)
                         ?.let { raw -> Period.entries.firstOrNull { it.name == raw } }
-                    OpenAddRecord(token = token, period = period)
+                    val reminderId = intent.getLongExtra(ReminderNotificationHelper.EXTRA_REMINDER_ID, -1L)
+                        .takeIf { it > 0L }
+                    OpenAddRecord(
+                        token = token,
+                        period = period,
+                        reminderId = reminderId,
+                        memberId = memberId,
+                    )
                 }
                 ReminderNotificationHelper.NAV_POST_MEAL_RECORD -> {
                     val period = intent.getStringExtra(ReminderNotificationHelper.EXTRA_PERIOD)
@@ -62,6 +75,7 @@ sealed interface ReminderNavEvent {
                         token = token,
                         period = period,
                         timerInstanceId = instanceId,
+                        memberId = memberId,
                     )
                 }
                 ReminderNotificationHelper.NAV_EDIT_REMINDER -> {
@@ -80,12 +94,13 @@ sealed interface ReminderNavEvent {
             intent.removeExtra(ReminderNotificationHelper.EXTRA_REMINDER_ID)
             intent.removeExtra(ReminderNotificationHelper.EXTRA_TIMER_INSTANCE_ID)
             intent.removeExtra(ReminderNotificationHelper.EXTRA_EVENT_TOKEN)
+            intent.removeExtra(ReminderNotificationHelper.EXTRA_MEMBER_ID)
         }
     }
 }
 
 sealed interface ResolvedReminderDestination {
-    data class AddRecord(val period: Period?) : ResolvedReminderDestination
+    data class AddRecord(val period: Period?, val memberId: Long?) : ResolvedReminderDestination
     data class EditReminder(val reminderId: Long) : ResolvedReminderDestination
     data class RemindersListWithTip(val message: String) : ResolvedReminderDestination
 }
@@ -95,6 +110,7 @@ class ReminderNavViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val reminderRepository: ReminderRepository,
     private val postMealTimerRepository: PostMealTimerRepository,
+    private val familyMemberRepository: FamilyMemberRepository,
 ) : ViewModel() {
 
     private val consumedTokens = LinkedHashSet<String>()
@@ -110,13 +126,39 @@ class ReminderNavViewModel @Inject constructor(
     }
 
     suspend fun resolve(event: ReminderNavEvent): ResolvedReminderDestination = when (event) {
-        is ReminderNavEvent.OpenAddRecord -> ResolvedReminderDestination.AddRecord(event.period)
+        is ReminderNavEvent.OpenAddRecord -> {
+            val resolvedMemberId = when {
+                event.reminderId != null -> {
+                    val existing = runCatching { reminderRepository.getById(event.reminderId) }.getOrNull()
+                    existing?.memberId ?: event.memberId
+                }
+                else -> event.memberId
+            }
+            if (resolvedMemberId != null) {
+                val member = runCatching { familyMemberRepository.getById(resolvedMemberId) }.getOrNull()
+                if (member == null) {
+                    ResolvedReminderDestination.RemindersListWithTip("该提醒所属的家庭成员已不存在")
+                } else {
+                    familyMemberRepository.switchActiveMember(member.id)
+                    ResolvedReminderDestination.AddRecord(event.period, member.id)
+                }
+            } else {
+                ResolvedReminderDestination.AddRecord(event.period, null)
+            }
+        }
         is ReminderNavEvent.OpenPostMealRecord -> {
             val current = postMealTimerRepository.currentState()
             if (current.isActive && current.instanceId == event.timerInstanceId) {
+                val targetMemberId = current.memberId
+                val member = runCatching { familyMemberRepository.getById(targetMemberId) }.getOrNull()
                 ReminderNotificationHelper.cancelPostMealNotification(context)
                 postMealTimerRepository.clear(expectedInstanceId = event.timerInstanceId)
-                ResolvedReminderDestination.AddRecord(event.period)
+                if (member == null) {
+                    ResolvedReminderDestination.RemindersListWithTip("该次餐后提醒所属成员已不存在")
+                } else {
+                    familyMemberRepository.switchActiveMember(member.id)
+                    ResolvedReminderDestination.AddRecord(event.period, member.id)
+                }
             } else {
                 ResolvedReminderDestination.RemindersListWithTip("该次餐后提醒已处理或已失效")
             }
@@ -130,6 +172,10 @@ class ReminderNavViewModel @Inject constructor(
                 return ResolvedReminderDestination.RemindersListWithTip("打开提醒失败，请重试")
             }
             if (existing != null && existing.type != ReminderType.POST_MEAL_TIMER) {
+                val member = runCatching { familyMemberRepository.getById(existing.memberId) }.getOrNull()
+                if (member != null) {
+                    familyMemberRepository.switchActiveMember(member.id)
+                }
                 ResolvedReminderDestination.EditReminder(existing.id)
             } else {
                 ResolvedReminderDestination.RemindersListWithTip("该条提醒已不存在")

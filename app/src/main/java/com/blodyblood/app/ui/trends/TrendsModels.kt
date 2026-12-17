@@ -1,11 +1,13 @@
 package com.blodyblood.app.ui.trends
 
+import com.blodyblood.app.data.model.FamilyMember
 import com.blodyblood.app.data.model.GlucoseRecord
 import com.blodyblood.app.data.model.GlucoseRecordTags
 import com.blodyblood.app.data.model.GlucoseUnit
 import com.blodyblood.app.data.model.Period
 import com.blodyblood.app.data.model.RecordTagType
 import com.blodyblood.app.data.repository.UserSettings
+import com.blodyblood.app.domain.FamilyMemberLimits
 import com.blodyblood.app.domain.GlucoseStatus
 import com.blodyblood.app.domain.calculateAverage
 import com.blodyblood.app.domain.calculateStats
@@ -112,6 +114,13 @@ data class TrendPeriodSummary(
 )
 
 data class TrendsUiState(
+    val activeMember: FamilyMember = FamilyMember(
+        id = FamilyMemberLimits.DEFAULT_MEMBER_ID,
+        name = FamilyMemberLimits.DEFAULT_MEMBER_NAME,
+        avatarColorIndex = 0,
+        createdAt = 0L,
+        updatedAt = 0L,
+    ),
     val range: TrendRange = TrendRange.DAYS_7,
     val timeContext: TrendTimeContext = TrendTimeContext.now(),
     val settings: UserSettings = UserSettings(),

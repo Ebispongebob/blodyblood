@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
+import com.blodyblood.app.data.local.FamilyMemberDao
 import com.blodyblood.app.data.repository.PostMealTimerRepository
 import com.blodyblood.app.data.repository.PostMealTimerStatus
 import com.blodyblood.app.data.repository.ReminderRepository
@@ -18,6 +19,7 @@ import javax.inject.Inject
 class ReminderAlarmReceiver : BroadcastReceiver() {
 
     @Inject lateinit var reminderRepository: ReminderRepository
+    @Inject lateinit var familyMemberDao: FamilyMemberDao
     @Inject lateinit var postMealTimerRepository: PostMealTimerRepository
     @Inject lateinit var scheduler: ReminderAlarmScheduler
     @Inject lateinit var deliveryStore: ReminderDeliveryStore
@@ -65,10 +67,12 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
             expectedTriggerMillis = effectiveTrigger,
         )
         if (shouldNotify) {
+            val memberName = runCatching { familyMemberDao.getById(reminder.memberId)?.name }.getOrNull()
             ReminderNotificationHelper.showScheduledReminder(
                 context = context,
                 reminder = reminder,
                 expectedTriggerMillis = effectiveTrigger,
+                memberName = memberName,
             )
         }
 
@@ -97,10 +101,13 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
 
         val firstDue = postMealTimerRepository.markDue(instanceId = instanceId, notified = true)
         if (firstDue) {
+            val memberName = runCatching { familyMemberDao.getById(state.memberId)?.name }.getOrNull()
             ReminderNotificationHelper.showPostMealDue(
                 context = context,
                 period = period,
                 instanceId = instanceId,
+                memberId = state.memberId,
+                memberName = memberName,
             )
         }
     }

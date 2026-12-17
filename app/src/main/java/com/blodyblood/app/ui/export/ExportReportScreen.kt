@@ -218,19 +218,29 @@ fun ExportReportScreen(
                     tint = palette.ink,
                 )
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = palette.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Column(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 4.dp),
-            )
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium.copy(
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = palette.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "成员：${state.activeMember.name}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.teal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (state.step == ExportStep.PREVIEW && state.activeArtifact != null) {
                 IconButton(
                     onClick = {

@@ -1,28 +1,54 @@
 package com.blodyblood.app.data.repository
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.blodyblood.app.data.model.GlucoseUnit
+import com.blodyblood.app.domain.FamilyMemberLimits
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 class SettingsRepositoryImpl @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) : SettingsRepository {
-    override val settings: Flow<UserSettings> = dataStore.data.map { prefs ->
-        UserSettings(
-            fastingLower = prefs[KEY_FASTING_LOWER] ?: DEFAULT.fastingLower,
-            fastingUpper = prefs[KEY_FASTING_UPPER] ?: DEFAULT.fastingUpper,
-            postMealLower = prefs[KEY_POST_MEAL_LOWER] ?: DEFAULT.postMealLower,
-            postMealUpper = prefs[KEY_POST_MEAL_UPPER] ?: DEFAULT.postMealUpper,
-            unit = prefs[KEY_UNIT]?.let { stored -> GlucoseUnit.entries.firstOrNull { it.name == stored } }
-                ?: DEFAULT.unit,
-        )
+
+    override val activeMemberId: Flow<Long> = dataStore.data.map { prefs ->
+        prefs[KEY_ACTIVE_MEMBER_ID] ?: FamilyMemberLimits.DEFAULT_MEMBER_ID
     }
+
+    override val unit: Flow<GlucoseUnit> = dataStore.data.map { prefs ->
+        readUnit(prefs)
+    }
+
+    override val settings: Flow<UserSettings> = dataStore.data.map { prefs ->
+        val memberId = prefs[KEY_ACTIVE_MEMBER_ID] ?: FamilyMemberLimits.DEFAULT_MEMBER_ID
+        readSettingsForMember(prefs, memberId)
+    }
+
+    override fun observeSettingsForMember(memberId: Long): Flow<UserSettings> =
+        dataStore.data.map { prefs -> readSettingsForMember(prefs, memberId) }
+
+    override suspend fun getActiveMemberId(): Long = activeMemberId.first()
+
+    override suspend fun setActiveMemberId(memberId: Long) {
+        dataStore.edit { prefs ->
+            prefs[KEY_ACTIVE_MEMBER_ID] = memberId
+        }
+    }
+
+    override suspend fun getUnit(): GlucoseUnit = unit.first()
+
+    override suspend fun getTargetsForMember(memberId: Long): MemberTargets =
+        readTargetsForMember(dataStore.data.first(), memberId)
+
+    override suspend fun getSettingsForMember(memberId: Long): UserSettings =
+        readSettingsForMember(dataStore.data.first(), memberId)
 
     override suspend fun updateTargets(
         fastingLower: Double,
@@ -31,10 +57,18 @@ class SettingsRepositoryImpl @Inject constructor(
         postMealUpper: Double,
     ) {
         dataStore.edit { prefs ->
-            prefs[KEY_FASTING_LOWER] = fastingLower
-            prefs[KEY_FASTING_UPPER] = fastingUpper
-            prefs[KEY_POST_MEAL_LOWER] = postMealLower
-            prefs[KEY_POST_MEAL_UPPER] = postMealUpper
+            val memberId = prefs[KEY_ACTIVE_MEMBER_ID] ?: FamilyMemberLimits.DEFAULT_MEMBER_ID
+            writeTargets(
+                prefs = prefs,
+                memberId = memberId,
+                targets = MemberTargets(fastingLower, fastingUpper, postMealLower, postMealUpper),
+            )
+        }
+    }
+
+    override suspend fun updateTargetsForMember(memberId: Long, targets: MemberTargets) {
+        dataStore.edit { prefs ->
+            writeTargets(prefs, memberId, targets)
         }
     }
 
@@ -52,20 +86,112 @@ class SettingsRepositoryImpl @Inject constructor(
         unit: GlucoseUnit,
     ) {
         dataStore.edit { prefs ->
-            prefs[KEY_FASTING_LOWER] = fastingLower
-            prefs[KEY_FASTING_UPPER] = fastingUpper
-            prefs[KEY_POST_MEAL_LOWER] = postMealLower
-            prefs[KEY_POST_MEAL_UPPER] = postMealUpper
+            val memberId = prefs[KEY_ACTIVE_MEMBER_ID] ?: FamilyMemberLimits.DEFAULT_MEMBER_ID
+            writeTargets(
+                prefs = prefs,
+                memberId = memberId,
+                targets = MemberTargets(fastingLower, fastingUpper, postMealLower, postMealUpper),
+            )
             prefs[KEY_UNIT] = unit.name
         }
     }
 
+    override suspend fun updateTargetsAndUnitForMember(
+        memberId: Long,
+        targets: MemberTargets,
+        unit: GlucoseUnit,
+    ) {
+        dataStore.edit { prefs ->
+            writeTargets(prefs, memberId, targets)
+            prefs[KEY_UNIT] = unit.name
+        }
+    }
+
+    override suspend fun applyMemberTargetsBatch(
+        memberTargets: Map<Long, MemberTargets>,
+        unit: GlucoseUnit?,
+    ) {
+        dataStore.edit { prefs ->
+            memberTargets.forEach { (memberId, targets) ->
+                writeTargets(prefs, memberId, targets)
+            }
+            if (unit != null) {
+                prefs[KEY_UNIT] = unit.name
+            }
+        }
+    }
+
+    override suspend fun clearTargetsForMember(memberId: Long) {
+        dataStore.edit { prefs ->
+            val keys = targetKeysFor(memberId)
+            prefs.remove(keys.fastingLower)
+            prefs.remove(keys.fastingUpper)
+            prefs.remove(keys.postMealLower)
+            prefs.remove(keys.postMealUpper)
+        }
+    }
+
+    private fun readUnit(prefs: Preferences): GlucoseUnit =
+        prefs[KEY_UNIT]?.let { stored -> GlucoseUnit.entries.firstOrNull { it.name == stored } }
+            ?: DEFAULT.unit
+
+    private fun readTargetsForMember(prefs: Preferences, memberId: Long): MemberTargets {
+        val keys = targetKeysFor(memberId)
+        return MemberTargets(
+            fastingLower = prefs[keys.fastingLower] ?: DEFAULT.fastingLower,
+            fastingUpper = prefs[keys.fastingUpper] ?: DEFAULT.fastingUpper,
+            postMealLower = prefs[keys.postMealLower] ?: DEFAULT.postMealLower,
+            postMealUpper = prefs[keys.postMealUpper] ?: DEFAULT.postMealUpper,
+        )
+    }
+
+    private fun readSettingsForMember(prefs: Preferences, memberId: Long): UserSettings {
+        val targets = readTargetsForMember(prefs, memberId)
+        return UserSettings(
+            fastingLower = targets.fastingLower,
+            fastingUpper = targets.fastingUpper,
+            postMealLower = targets.postMealLower,
+            postMealUpper = targets.postMealUpper,
+            unit = readUnit(prefs),
+        )
+    }
+
+    private fun writeTargets(prefs: MutablePreferences, memberId: Long, targets: MemberTargets) {
+        val keys = targetKeysFor(memberId)
+        prefs[keys.fastingLower] = targets.fastingLower
+        prefs[keys.fastingUpper] = targets.fastingUpper
+        prefs[keys.postMealLower] = targets.postMealLower
+        prefs[keys.postMealUpper] = targets.postMealUpper
+    }
+
+    private data class MemberTargetKeys(
+        val fastingLower: Preferences.Key<Double>,
+        val fastingUpper: Preferences.Key<Double>,
+        val postMealLower: Preferences.Key<Double>,
+        val postMealUpper: Preferences.Key<Double>,
+    )
+
+    private fun targetKeysFor(memberId: Long): MemberTargetKeys =
+        if (memberId == FamilyMemberLimits.DEFAULT_MEMBER_ID) {
+            DEFAULT_MEMBER_KEYS
+        } else {
+            MemberTargetKeys(
+                fastingLower = doublePreferencesKey("member_${memberId}_fasting_lower"),
+                fastingUpper = doublePreferencesKey("member_${memberId}_fasting_upper"),
+                postMealLower = doublePreferencesKey("member_${memberId}_post_meal_lower"),
+                postMealUpper = doublePreferencesKey("member_${memberId}_post_meal_upper"),
+            )
+        }
+
     private companion object {
         val DEFAULT = UserSettings()
-        val KEY_FASTING_LOWER = doublePreferencesKey("fasting_lower")
-        val KEY_FASTING_UPPER = doublePreferencesKey("fasting_upper")
-        val KEY_POST_MEAL_LOWER = doublePreferencesKey("post_meal_lower")
-        val KEY_POST_MEAL_UPPER = doublePreferencesKey("post_meal_upper")
+        val KEY_ACTIVE_MEMBER_ID = longPreferencesKey("active_member_id")
         val KEY_UNIT = stringPreferencesKey("unit")
+        val DEFAULT_MEMBER_KEYS = MemberTargetKeys(
+            fastingLower = doublePreferencesKey("fasting_lower"),
+            fastingUpper = doublePreferencesKey("fasting_upper"),
+            postMealLower = doublePreferencesKey("post_meal_lower"),
+            postMealUpper = doublePreferencesKey("post_meal_upper"),
+        )
     }
 }

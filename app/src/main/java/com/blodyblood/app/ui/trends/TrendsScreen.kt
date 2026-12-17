@@ -77,6 +77,7 @@ import com.blodyblood.app.data.model.GlucoseUnit
 import com.blodyblood.app.ui.components.BlodyCard
 import com.blodyblood.app.ui.components.StatusLabel
 import com.blodyblood.app.ui.history.toHistoryStatusKind
+import com.blodyblood.app.ui.members.MemberSwitcherPill
 import com.blodyblood.app.ui.theme.BlodySpacing
 import com.blodyblood.app.ui.theme.LocalBlodyColors
 import java.time.LocalDate
@@ -91,6 +92,7 @@ fun TrendsScreen(
     onExportClick: (days: Int) -> Unit,
     onAddRecordClick: () -> Unit,
     onOpenSingleDay: (days: Int, date: LocalDate, recordId: Long) -> Unit,
+    onOpenMemberSwitcher: () -> Unit,
     viewModel: TrendsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -149,14 +151,25 @@ fun TrendsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = "趋势分析",
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontSize = 23.sp,
-                        fontWeight = FontWeight.Bold,
-                    ),
-                    color = palette.ink,
-                )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "趋势分析",
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                        color = palette.ink,
+                        maxLines = 1,
+                    )
+                    MemberSwitcherPill(
+                        member = state.activeMember,
+                        onClick = onOpenMemberSwitcher,
+                    )
+                }
                 IconButton(
                     onClick = { onExportClick(state.range.days) },
                     modifier = Modifier.size(BlodySpacing.MinTouchTarget),

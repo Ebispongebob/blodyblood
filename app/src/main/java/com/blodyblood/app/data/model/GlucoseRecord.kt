@@ -7,11 +7,16 @@ import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "glucose_records",
-    indices = [Index(value = ["measured_at"])],
+    indices = [
+        Index(value = ["measured_at"]),
+        Index(value = ["member_id", "measured_at"]),
+    ],
 )
 data class GlucoseRecord(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
+    @ColumnInfo(name = "member_id", defaultValue = "1")
+    val memberId: Long = 1L,
     @ColumnInfo(name = "value_mmol")
     val valueMmol: Double,
     @ColumnInfo(name = "period")

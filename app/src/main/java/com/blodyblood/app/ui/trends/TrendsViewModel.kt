@@ -3,7 +3,9 @@ package com.blodyblood.app.ui.trends
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blodyblood.app.data.model.FamilyMember
 import com.blodyblood.app.data.model.GlucoseRecord
+import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.GlucoseRepository
 import com.blodyblood.app.data.repository.SettingsRepository
 import com.blodyblood.app.data.repository.UserSettings
@@ -12,12 +14,16 @@ import com.blodyblood.app.domain.formatGlucose
 import com.blodyblood.app.ui.navigation.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -26,10 +32,12 @@ import kotlin.math.roundToInt
 
 private const val MAX_WAKE_DELAY_MS = 24L * 60L * 60L * 1000L
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TrendsViewModel @Inject constructor(
     private val glucoseRepository: GlucoseRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
+    private val familyMemberRepository: FamilyMemberRepository,
 ) : ViewModel() {
 
     private val rangeFlow = MutableStateFlow(TrendRange.DAYS_7)
@@ -37,22 +45,34 @@ class TrendsViewModel @Inject constructor(
     private val timeContextFlow = MutableStateFlow(TrendTimeContext.now())
 
     init {
-        scheduleAutoRefresh(glucoseRepository, timeContextFlow)
+        scheduleAutoRefresh(glucoseRepository, familyMemberRepository, timeContextFlow)
+        viewModelScope.launch {
+            familyMemberRepository.activeMember
+                .map { it.id }
+                .distinctUntilChanged()
+                .collect {
+                    selectedRecordIdFlow.value = null
+                }
+        }
     }
 
-    val uiState: StateFlow<TrendsUiState> = combine(
-        glucoseRepository.observeAll(),
-        settingsRepository.settings,
-        rangeFlow,
-        selectedRecordIdFlow,
-        timeContextFlow,
-    ) { allRecords, settings, range, selectedId, ctx ->
-        buildTrendsUiState(allRecords, settings, range, selectedId, ctx)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = TrendsUiState(timeContext = timeContextFlow.value),
-    )
+    val uiState: StateFlow<TrendsUiState> = familyMemberRepository.activeMember
+        .flatMapLatest { member ->
+            combine(
+                glucoseRepository.observeByMember(member.id),
+                settingsRepository.observeSettingsForMember(member.id),
+                rangeFlow,
+                selectedRecordIdFlow,
+                timeContextFlow,
+            ) { allRecords, settings, range, selectedId, ctx ->
+                buildTrendsUiState(member, allRecords, settings, range, selectedId, ctx)
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = TrendsUiState(timeContext = timeContextFlow.value),
+        )
 
     fun selectRange(range: TrendRange) {
         if (rangeFlow.value != range) {
@@ -72,6 +92,7 @@ class TrendsViewModel @Inject constructor(
     }
 
     private fun buildTrendsUiState(
+        activeMember: FamilyMember,
         allRecords: List<GlucoseRecord>,
         settings: UserSettings,
         range: TrendRange,
@@ -104,6 +125,7 @@ class TrendsViewModel @Inject constructor(
         val (summary, periodRows) = buildPeriodAnalytics(currentAsc, prevRecords, settings)
 
         return TrendsUiState(
+            activeMember = activeMember,
             range = range,
             timeContext = ctx,
             settings = settings,
@@ -119,11 +141,13 @@ class TrendsViewModel @Inject constructor(
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SingleDayViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val glucoseRepository: GlucoseRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
+    private val familyMemberRepository: FamilyMemberRepository,
 ) : ViewModel() {
 
     private val range: TrendRange = TrendRange.fromDays(
@@ -142,26 +166,30 @@ class SingleDayViewModel @Inject constructor(
     private val deletingFlow = MutableStateFlow(false)
 
     init {
-        scheduleAutoRefresh(glucoseRepository, timeContextFlow)
+        scheduleAutoRefresh(glucoseRepository, familyMemberRepository, timeContextFlow)
     }
 
-    val uiState: StateFlow<SingleDayUiState> = combine(
-        glucoseRepository.observeAll(),
-        settingsRepository.settings,
-        selectedDateFlow,
-        selectedRecordIdFlow,
-        timeContextFlow,
-        deletingFlow,
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        val allRecords = values[0] as List<GlucoseRecord>
-        val settings = values[1] as UserSettings
-        val requestedDate = values[2] as LocalDate
-        val selectedId = values[3] as Long?
-        val ctx = values[4] as TrendTimeContext
-        val deleting = values[5] as Boolean
-        buildSingleDayState(allRecords, settings, requestedDate, selectedId, ctx, deleting)
-    }.stateIn(
+    val uiState: StateFlow<SingleDayUiState> = familyMemberRepository.activeMember
+        .flatMapLatest { member ->
+            combine(
+                glucoseRepository.observeByMember(member.id),
+                settingsRepository.observeSettingsForMember(member.id),
+                selectedDateFlow,
+                selectedRecordIdFlow,
+                timeContextFlow,
+                deletingFlow,
+            ) { values ->
+                @Suppress("UNCHECKED_CAST")
+                val allRecords = values[0] as List<GlucoseRecord>
+                val settings = values[1] as UserSettings
+                val requestedDate = values[2] as LocalDate
+                val selectedId = values[3] as Long?
+                val ctx = values[4] as TrendTimeContext
+                val deleting = values[5] as Boolean
+                buildSingleDayState(allRecords, settings, requestedDate, selectedId, ctx, deleting)
+            }
+        }
+        .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = SingleDayUiState(
@@ -279,14 +307,20 @@ class SingleDayViewModel @Inject constructor(
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 private fun ViewModel.scheduleAutoRefresh(
     glucoseRepository: GlucoseRepository,
+    familyMemberRepository: FamilyMemberRepository,
     timeContextFlow: MutableStateFlow<TrendTimeContext>,
 ) {
     viewModelScope.launch {
-        combine(glucoseRepository.observeAll(), timeContextFlow) { records, ctx ->
-            records to ctx
-        }.collectLatest { (records, ctx) ->
+        familyMemberRepository.activeMember
+            .flatMapLatest { member ->
+                combine(glucoseRepository.observeByMember(member.id), timeContextFlow) { records, ctx ->
+                    records to ctx
+                }
+            }
+            .collectLatest { (records, ctx) ->
             val nextMidnight = ctx.today.plusDays(1).atStartOfDay(ctx.zoneId).toInstant().toEpochMilli()
             val nextFutureRecord = records
                 .asSequence()

@@ -71,6 +71,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.blodyblood.app.data.model.FamilyMember
+import com.blodyblood.app.ui.members.MemberSwitcherPill
 import com.blodyblood.app.ui.theme.BlodySpacing
 
 @Composable
@@ -80,6 +82,7 @@ fun HistoryScreen(
     onEditRecordClick: (Long) -> Unit,
     onRecordDeleted: () -> Unit,
     onShowMessage: (String) -> Unit,
+    onOpenMemberSwitcher: () -> Unit,
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,6 +94,11 @@ fun HistoryScreen(
 
     var showFilterSheet by remember { mutableStateOf(false) }
     var selectedRecordId by remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(state.activeMember.id) {
+        selectedRecordId = null
+        showFilterSheet = false
+    }
 
     val selectedRecord = remember(selectedRecordId, state.allItems) {
         selectedRecordId?.let { id -> state.allItems.firstOrNull { it.id == id } }
@@ -154,8 +162,10 @@ fun HistoryScreen(
                 )
             } else {
                 HistoryTopBar(
+                    activeMember = state.activeMember,
                     hasAdvancedFilter = state.advancedFilter.isActive,
                     palette = palette,
+                    onOpenMemberSwitcher = onOpenMemberSwitcher,
                     onCalendarClick = onCalendarClick,
                     onSearchClick = viewModel::openSearch,
                     onFilterClick = { showFilterSheet = true },
@@ -291,8 +301,10 @@ fun HistoryScreen(
 
 @Composable
 private fun HistoryTopBar(
+    activeMember: FamilyMember,
     hasAdvancedFilter: Boolean,
     palette: HistoryPalette,
+    onOpenMemberSwitcher: () -> Unit,
     onCalendarClick: () -> Unit,
     onSearchClick: () -> Unit,
     onFilterClick: () -> Unit,
@@ -305,15 +317,26 @@ private fun HistoryTopBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = "历史记录",
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontSize = 23.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp,
-            ),
-            color = palette.ink,
-        )
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "历史记录",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.5.sp,
+                ),
+                color = palette.ink,
+                maxLines = 1,
+            )
+            MemberSwitcherPill(
+                member = activeMember,
+                onClick = onOpenMemberSwitcher,
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(
                 onClick = onCalendarClick,

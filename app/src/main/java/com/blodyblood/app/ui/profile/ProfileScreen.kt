@@ -28,12 +28,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.IosShare
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.WbTwilight
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -62,6 +64,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.blodyblood.app.ui.members.MemberAvatarCircle
 import com.blodyblood.app.ui.theme.BlodySpacing
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -71,6 +74,8 @@ fun ProfileScreen(
     onOpenExport: () -> Unit,
     onOpenReminders: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenFamilyMembers: () -> Unit,
+    onOpenMemberSwitcher: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -145,35 +150,32 @@ fun ProfileScreen(
                             colors = listOf(palette.skyTop, palette.active),
                         ),
                     )
+                    .clickable(role = Role.Button, onClick = onOpenMemberSwitcher)
+                    .semantics {
+                        contentDescription = "当前成员 ${state.activeMember.name}，累计记录 ${state.recordedDaysCount} 天，点击切换成员"
+                    }
                     .padding(horizontal = 16.dp, vertical = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(palette.card),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PersonOutline,
-                        contentDescription = null,
-                        tint = palette.teal,
-                        modifier = Modifier.size(30.dp),
-                    )
-                }
+                MemberAvatarCircle(
+                    name = state.activeMember.name,
+                    colorIndex = state.activeMember.avatarColorIndex,
+                    size = 56.dp,
+                )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "控糖伙伴",
+                        text = state.activeMember.name,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 19.sp,
                             fontWeight = FontWeight.Bold,
                         ),
                         color = palette.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         text = "累计记录 ${state.recordedDaysCount} 天",
@@ -182,6 +184,33 @@ fun ProfileScreen(
                         ),
                         color = palette.teal,
                     )
+                }
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = palette.card.copy(alpha = 0.9f),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(role = Role.Button, onClick = onOpenMemberSwitcher),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.SwapHoriz,
+                            contentDescription = null,
+                            tint = palette.teal,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = "切换",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = palette.teal,
+                        )
+                    }
                 }
             }
 
@@ -275,6 +304,14 @@ fun ProfileScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp),
                 ) {
+                    ProfileMenuRow(
+                        icon = Icons.Outlined.Group,
+                        title = "家庭成员管理",
+                        trailingText = "${state.memberCount} 人",
+                        palette = palette,
+                        onClick = onOpenFamilyMembers,
+                    )
+                    HorizontalDivider(color = palette.line, thickness = 1.dp)
                     ProfileMenuRow(
                         icon = Icons.Outlined.IosShare,
                         title = "导出复诊报告（PDF/Excel）",
@@ -500,6 +537,7 @@ private fun ProfileMenuRow(
     title: String,
     palette: ProfilePalette,
     onClick: () -> Unit,
+    trailingText: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -522,6 +560,15 @@ private fun ProfileMenuRow(
             color = palette.ink,
             modifier = Modifier.weight(1f),
         )
+        if (!trailingText.isNullOrEmpty()) {
+            Text(
+                text = trailingText,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFeatureSettings = "tnum",
+                ),
+                color = palette.secondary,
+            )
+        }
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,

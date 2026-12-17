@@ -139,14 +139,20 @@ fun TargetSettingsScreen(
                     tint = palette.ink,
                 )
             }
-            Text(
-                text = "控糖目标",
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = palette.ink,
-                modifier = Modifier.weight(1f),
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "控糖目标",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = palette.ink,
+                )
+                Text(
+                    text = "${state.memberName} 的控糖目标",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.teal,
+                )
+            }
         }
 
         Column(

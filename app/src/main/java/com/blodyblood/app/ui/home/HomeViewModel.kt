@@ -2,16 +2,19 @@ package com.blodyblood.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blodyblood.app.data.model.FamilyMember
 import com.blodyblood.app.data.model.GlucoseRecord
 import com.blodyblood.app.data.model.GlucoseRecordTags
 import com.blodyblood.app.data.model.GlucoseUnit
 import com.blodyblood.app.data.model.Period
 import com.blodyblood.app.data.model.RecordTagType
+import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.GlucoseRepository
 import com.blodyblood.app.data.repository.PostMealTimerRepository
 import com.blodyblood.app.data.repository.PostMealTimerStatus
 import com.blodyblood.app.data.repository.SettingsRepository
 import com.blodyblood.app.data.repository.UserSettings
+import com.blodyblood.app.domain.FamilyMemberLimits
 import com.blodyblood.app.domain.GlucoseStatus
 import com.blodyblood.app.domain.buildRoundingBoundaryNotice
 import com.blodyblood.app.domain.calculateStats
@@ -23,10 +26,12 @@ import com.blodyblood.app.ui.history.RecordListItem
 import com.blodyblood.app.ui.history.formatShortDate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -106,6 +111,13 @@ data class HomeRecordItem(
 }
 
 data class HomeUiState(
+    val activeMember: FamilyMember = FamilyMember(
+        id = FamilyMemberLimits.DEFAULT_MEMBER_ID,
+        name = FamilyMemberLimits.DEFAULT_MEMBER_NAME,
+        avatarColorIndex = 0,
+        createdAt = 0L,
+        updatedAt = 0L,
+    ),
     val dayWindow: LocalDayWindow = LocalDayWindow.now(),
     val settings: UserSettings = UserSettings(),
     val hasAnyHistory: Boolean = false,
@@ -125,29 +137,40 @@ data class HomeUiState(
         get() = postMealTimerStatus != PostMealTimerStatus.IDLE
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val glucoseRepository: GlucoseRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
+    private val familyMemberRepository: FamilyMemberRepository,
     postMealTimerRepository: PostMealTimerRepository,
 ) : ViewModel() {
 
     private val dayWindowFlow = MutableStateFlow(LocalDayWindow.now())
     private val deletingFlow = MutableStateFlow(false)
 
-    val uiState: StateFlow<HomeUiState> = combine(
-        glucoseRepository.observeAll(),
-        settingsRepository.settings,
-        dayWindowFlow,
-        deletingFlow,
-        postMealTimerRepository.state,
-    ) { allRecords, settings, window, deleting, timerState ->
-        buildUiState(allRecords, settings, window, deleting, timerState.status)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = HomeUiState(dayWindow = dayWindowFlow.value),
-    )
+    val uiState: StateFlow<HomeUiState> = familyMemberRepository.activeMember
+        .flatMapLatest { member ->
+            combine(
+                glucoseRepository.observeByMember(member.id),
+                settingsRepository.observeSettingsForMember(member.id),
+                dayWindowFlow,
+                deletingFlow,
+                postMealTimerRepository.state,
+            ) { allRecords, settings, window, deleting, timerState ->
+                val effectiveTimerStatus = if (timerState.memberId == member.id) {
+                    timerState.status
+                } else {
+                    PostMealTimerStatus.IDLE
+                }
+                buildUiState(member, allRecords, settings, window, deleting, effectiveTimerStatus)
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = HomeUiState(dayWindow = dayWindowFlow.value),
+        )
 
     fun refreshDayWindow() {
         val current = LocalDayWindow.now()
@@ -183,6 +206,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun buildUiState(
+        activeMember: FamilyMember,
         allRecords: List<GlucoseRecord>,
         settings: UserSettings,
         window: LocalDayWindow,
@@ -232,6 +256,7 @@ class HomeViewModel @Inject constructor(
         val postMealRange = formatRangeWithUnit(settings.postMealLower, settings.postMealUpper, unit)
 
         return HomeUiState(
+            activeMember = activeMember,
             dayWindow = window,
             settings = settings,
             hasAnyHistory = allRecords.isNotEmpty(),

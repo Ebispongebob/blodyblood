@@ -2,17 +2,24 @@ package com.blodyblood.app.ui.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.blodyblood.app.data.model.FamilyMember
 import com.blodyblood.app.data.model.GlucoseRecord
 import com.blodyblood.app.data.model.GlucoseUnit
+import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.GlucoseRepository
 import com.blodyblood.app.data.repository.SettingsRepository
 import com.blodyblood.app.data.repository.UserSettings
+import com.blodyblood.app.domain.FamilyMemberLimits
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -32,6 +39,13 @@ private data class HistoryFilterState(
 )
 
 data class HistoryUiState(
+    val activeMember: FamilyMember = FamilyMember(
+        id = FamilyMemberLimits.DEFAULT_MEMBER_ID,
+        name = FamilyMemberLimits.DEFAULT_MEMBER_NAME,
+        avatarColorIndex = 0,
+        createdAt = 0L,
+        updatedAt = 0L,
+    ),
     val today: LocalDate = LocalDate.now(),
     val unit: GlucoseUnit = GlucoseUnit.MMOL,
     val totalCount: Int = 0,
@@ -48,29 +62,50 @@ data class HistoryUiState(
         get() = quickFilter != HistoryQuickFilter.ALL || query.isNotBlank() || advancedFilter.isActive
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
     private val glucoseRepository: GlucoseRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
+    private val familyMemberRepository: FamilyMemberRepository,
 ) : ViewModel() {
 
     private val dayContextFlow = MutableStateFlow(HistoryDayContext())
     private val filterStateFlow = MutableStateFlow(HistoryFilterState())
     private val deletingFlow = MutableStateFlow(false)
 
-    val uiState: StateFlow<HistoryUiState> = combine(
-        glucoseRepository.observeAll(),
-        settingsRepository.settings,
-        dayContextFlow,
-        filterStateFlow,
-        deletingFlow,
-    ) { allRecords, settings, dayCtx, filterState, deleting ->
-        buildHistoryUiState(allRecords, settings, dayCtx, filterState, deleting)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = HistoryUiState(),
-    )
+    init {
+        viewModelScope.launch {
+            var lastMemberId: Long? = null
+            familyMemberRepository.activeMember
+                .map { it.id }
+                .distinctUntilChanged()
+                .collect { memberId ->
+                    if (lastMemberId != null && lastMemberId != memberId) {
+                        filterStateFlow.value = HistoryFilterState()
+                    }
+                    lastMemberId = memberId
+                }
+        }
+    }
+
+    val uiState: StateFlow<HistoryUiState> = familyMemberRepository.activeMember
+        .flatMapLatest { member ->
+            combine(
+                glucoseRepository.observeByMember(member.id),
+                settingsRepository.observeSettingsForMember(member.id),
+                dayContextFlow,
+                filterStateFlow,
+                deletingFlow,
+            ) { allRecords, settings, dayCtx, filterState, deleting ->
+                buildHistoryUiState(member, allRecords, settings, dayCtx, filterState, deleting)
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = HistoryUiState(),
+        )
 
     fun refreshDayContext() {
         val current = HistoryDayContext()
@@ -154,6 +189,7 @@ class HistoryViewModel @Inject constructor(
     }
 
     private fun buildHistoryUiState(
+        activeMember: FamilyMember,
         allRecords: List<GlucoseRecord>,
         settings: UserSettings,
         dayCtx: HistoryDayContext,
@@ -196,6 +232,7 @@ class HistoryViewModel @Inject constructor(
         }
 
         return HistoryUiState(
+            activeMember = activeMember,
             today = dayCtx.today,
             unit = settings.unit,
             totalCount = allItems.size,

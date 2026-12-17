@@ -137,7 +137,7 @@ fun AddRecordScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             MorningLakeTopBar(
-                title = if (state.isEditMode) "编辑记录" else "记录血糖",
+                title = if (state.isEditMode) "${state.memberName} · 编辑记录" else "为 ${state.memberName} 记录",
                 canSave = state.canSave,
                 palette = palette,
                 onBack = requestBack,

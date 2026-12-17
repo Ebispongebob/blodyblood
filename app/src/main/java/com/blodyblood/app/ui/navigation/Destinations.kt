@@ -18,7 +18,9 @@ object Routes {
     const val RECORDS = "records"
     const val PROFILE = "profile"
     const val ADD_RECORD_PERIOD_ARG = "period"
-    const val ADD_RECORD = "add_record?period={$ADD_RECORD_PERIOD_ARG}"
+    const val ADD_RECORD_MEMBER_ID_ARG = "memberId"
+    const val ADD_RECORD =
+        "add_record?period={$ADD_RECORD_PERIOD_ARG}&memberId={$ADD_RECORD_MEMBER_ID_ARG}"
     const val CALENDAR = "calendar"
     const val REMINDERS = "reminders"
     const val REMINDER_CREATE = "reminder_create"
@@ -35,9 +37,15 @@ object Routes {
     const val EXPORT_REPORT = "export_report?$EXPORT_REPORT_DAYS_ARG={$EXPORT_REPORT_DAYS_ARG}"
     const val TARGET_SETTINGS = "target_settings"
     const val BACKUP_PRIVACY = "backup_privacy"
+    const val FAMILY_MEMBERS = "family_members"
 
-    fun addRecord(period: Period? = null): String =
-        if (period != null) "add_record?period=${period.name}" else "add_record"
+    fun addRecord(period: Period? = null, memberId: Long? = null): String {
+        val params = buildList {
+            if (period != null) add("$ADD_RECORD_PERIOD_ARG=${period.name}")
+            if (memberId != null && memberId > 0L) add("$ADD_RECORD_MEMBER_ID_ARG=$memberId")
+        }
+        return if (params.isEmpty()) "add_record" else "add_record?${params.joinToString("&")}"
+    }
 
     fun editRecord(recordId: Long): String = "edit_record/$recordId"
 

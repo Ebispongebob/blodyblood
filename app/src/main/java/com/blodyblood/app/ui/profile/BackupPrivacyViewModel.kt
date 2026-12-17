@@ -9,10 +9,11 @@ import com.blodyblood.app.backup.BackupFormatException
 import com.blodyblood.app.backup.BackupManager
 import com.blodyblood.app.backup.RestoreCommitResult
 import com.blodyblood.app.backup.RestoreVerificationPlan
+import com.blodyblood.app.backup.SettingsRestoreBatch
 import com.blodyblood.app.data.model.ReminderType
+import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.GlucoseRepository
 import com.blodyblood.app.data.repository.ReminderRepository
-import com.blodyblood.app.data.repository.UserSettings
 import com.blodyblood.app.domain.formatGlucose
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -35,17 +36,24 @@ enum class BackupStep {
 }
 
 sealed interface BackupResultDialog {
-    data class ExportSuccess(val recordCount: Int, val reminderCount: Int) : BackupResultDialog
+    data class ExportSuccess(
+        val memberCount: Int,
+        val recordCount: Int,
+        val reminderCount: Int,
+    ) : BackupResultDialog
+
     data class RestoreSuccess(
+        val addedMembers: Int,
         val addedRecords: Int,
         val addedReminders: Int,
         val appliedSettings: Boolean,
     ) : BackupResultDialog
 
     data class PartialSettingsFailure(
+        val addedMembers: Int,
         val addedRecords: Int,
         val addedReminders: Int,
-        val targetSettings: UserSettings,
+        val pendingBatch: SettingsRestoreBatch,
         val retrying: Boolean = false,
         val retryError: String? = null,
     ) : BackupResultDialog
@@ -66,6 +74,7 @@ private data class BackupWorkState(
 
 data class BackupPrivacyUiState(
     val step: BackupStep = BackupStep.HOME,
+    val memberCount: Int = 1,
     val recordCount: Int = 0,
     val reminderCount: Int = 0,
     val busy: Boolean = false,
@@ -86,16 +95,18 @@ data class BackupPrivacyUiState(
                 .format(BACKUP_TIME_FORMATTER)
         }
 
-    val backupFastingRangeText: String
+    val backupSettingsDescription: String
         get() {
-            val s = verificationPlan?.payload?.settings ?: return ""
-            return "空腹 ${formatGlucose(s.fastingLower, s.unit)} – ${formatGlucose(s.fastingUpper, s.unit)} ${s.unit.symbol}"
-        }
-
-    val backupPostMealRangeText: String
-        get() {
-            val s = verificationPlan?.payload?.settings ?: return ""
-            return "餐后 ${formatGlucose(s.postMealLower, s.unit)} – ${formatGlucose(s.postMealUpper, s.unit)} ${s.unit.symbol}"
+            val plan = verificationPlan ?: return ""
+            val payload = plan.payload
+            return if (payload.isLegacyV1) {
+                val s = payload.legacySettings ?: return "单位：${payload.unit.symbol}"
+                val fasting = "空腹 ${formatGlucose(s.fastingLower, s.unit)} – ${formatGlucose(s.fastingUpper, s.unit)} ${s.unit.symbol}"
+                val postMeal = "餐后 ${formatGlucose(s.postMealLower, s.unit)} – ${formatGlucose(s.postMealUpper, s.unit)} ${s.unit.symbol}"
+                "$fasting\n$postMeal"
+            } else {
+                "全局单位：${payload.unit.symbol}；勾选后将覆盖同名成员控糖目标并恢复单位，不勾选时仅新建成员带入备份目标。"
+            }
         }
 }
 
@@ -104,6 +115,7 @@ private val BACKUP_TIME_FORMATTER: DateTimeFormatter =
 
 @HiltViewModel
 class BackupPrivacyViewModel @Inject constructor(
+    familyMemberRepository: FamilyMemberRepository,
     glucoseRepository: GlucoseRepository,
     reminderRepository: ReminderRepository,
     private val backupManager: BackupManager,
@@ -114,13 +126,15 @@ class BackupPrivacyViewModel @Inject constructor(
     private var pendingExportPassword: CharArray? = null
 
     val uiState: StateFlow<BackupPrivacyUiState> = combine(
+        familyMemberRepository.members,
         glucoseRepository.observeAll(),
         reminderRepository.observeAll(),
         workFlow,
-    ) { records, reminders, work ->
+    ) { members, records, reminders, work ->
         val scheduledCount = reminders.count { it.type != ReminderType.POST_MEAL_TIMER }
         BackupPrivacyUiState(
             step = work.step,
+            memberCount = members.size.coerceAtLeast(1),
             recordCount = records.size,
             reminderCount = scheduledCount,
             busy = work.busy,
@@ -168,6 +182,7 @@ class BackupPrivacyViewModel @Inject constructor(
                         busy = false,
                         homeError = null,
                         resultDialog = BackupResultDialog.ExportSuccess(
+                            memberCount = summary.memberCount,
                             recordCount = summary.recordCount,
                             reminderCount = summary.reminderCount,
                         ),
@@ -305,6 +320,7 @@ class BackupPrivacyViewModel @Inject constructor(
                                 restoreSettingsChecked = false,
                                 verifyNotice = null,
                                 resultDialog = BackupResultDialog.RestoreSuccess(
+                                    addedMembers = result.addedMembers,
                                     addedRecords = result.addedRecords,
                                     addedReminders = result.addedReminders,
                                     appliedSettings = result.appliedSettings,
@@ -330,9 +346,10 @@ class BackupPrivacyViewModel @Inject constructor(
                                 restoreSettingsChecked = false,
                                 verifyNotice = null,
                                 resultDialog = BackupResultDialog.PartialSettingsFailure(
+                                    addedMembers = result.addedMembers,
                                     addedRecords = result.addedRecords,
                                     addedReminders = result.addedReminders,
-                                    targetSettings = result.targetSettings,
+                                    pendingBatch = result.pendingBatch,
                                 ),
                             )
                         }
@@ -340,6 +357,13 @@ class BackupPrivacyViewModel @Inject constructor(
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: BackupFormatException) {
+                workFlow.update {
+                    it.copy(
+                        busy = false,
+                        verifyNotice = e.message ?: "无法完成恢复，请检查成员数量后重试。",
+                    )
+                }
             } catch (_: Exception) {
                 workFlow.update {
                     it.copy(
@@ -359,13 +383,14 @@ class BackupPrivacyViewModel @Inject constructor(
         }
         viewModelScope.launch {
             try {
-                backupManager.retryRestoreSettings(dialog.targetSettings)
+                backupManager.retryRestoreSettings(dialog.pendingBatch)
                 workFlow.update {
                     it.copy(
                         resultDialog = BackupResultDialog.RestoreSuccess(
+                            addedMembers = dialog.addedMembers,
                             addedRecords = dialog.addedRecords,
                             addedReminders = dialog.addedReminders,
-                            appliedSettings = true,
+                            appliedSettings = dialog.pendingBatch.unit != null,
                         ),
                     )
                 }

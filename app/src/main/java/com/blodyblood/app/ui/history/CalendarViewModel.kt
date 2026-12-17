@@ -3,16 +3,19 @@ package com.blodyblood.app.ui.history
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blodyblood.app.data.model.GlucoseRecord
+import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.GlucoseRepository
 import com.blodyblood.app.data.repository.SettingsRepository
 import com.blodyblood.app.data.repository.UserSettings
 import com.blodyblood.app.domain.GlucoseStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -41,29 +44,35 @@ data class CalendarUiState(
     val deleting: Boolean = false,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
     private val glucoseRepository: GlucoseRepository,
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
+    familyMemberRepository: FamilyMemberRepository,
 ) : ViewModel() {
 
     private val dayContextFlow = MutableStateFlow(CalendarDayContext())
     private val selectionFlow = MutableStateFlow(CalendarSelection())
     private val deletingFlow = MutableStateFlow(false)
 
-    val uiState: StateFlow<CalendarUiState> = combine(
-        glucoseRepository.observeAll(),
-        settingsRepository.settings,
-        dayContextFlow,
-        selectionFlow,
-        deletingFlow,
-    ) { allRecords, settings, dayCtx, selection, deleting ->
-        buildCalendarUiState(allRecords, settings, dayCtx, selection, deleting)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = CalendarUiState(),
-    )
+    val uiState: StateFlow<CalendarUiState> = familyMemberRepository.activeMember
+        .flatMapLatest { member ->
+            combine(
+                glucoseRepository.observeByMember(member.id),
+                settingsRepository.observeSettingsForMember(member.id),
+                dayContextFlow,
+                selectionFlow,
+                deletingFlow,
+            ) { allRecords, settings, dayCtx, selection, deleting ->
+                buildCalendarUiState(allRecords, settings, dayCtx, selection, deleting)
+            }
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = CalendarUiState(),
+        )
 
     fun refreshDayContext() {
         val current = CalendarDayContext()

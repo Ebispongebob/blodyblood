@@ -17,6 +17,7 @@ object ReminderNotificationHelper {
     const val EXTRA_REMINDER_ID = "com.blodyblood.app.extra.REMINDER_ID"
     const val EXTRA_TIMER_INSTANCE_ID = "com.blodyblood.app.extra.TIMER_INSTANCE_ID"
     const val EXTRA_EVENT_TOKEN = "com.blodyblood.app.extra.EVENT_TOKEN"
+    const val EXTRA_MEMBER_ID = "com.blodyblood.app.extra.REMINDER_MEMBER_ID"
 
     const val NAV_ADD_RECORD = "add_record"
     const val NAV_EDIT_REMINDER = "edit_reminder"
@@ -34,6 +35,7 @@ object ReminderNotificationHelper {
         context: Context,
         reminder: Reminder,
         expectedTriggerMillis: Long,
+        memberName: String? = null,
     ): Boolean {
         ReminderChannels.ensureCreated(context)
         val status = ReminderPermissionHelper.inspect(context)
@@ -50,9 +52,11 @@ object ReminderNotificationHelper {
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_EVENT_TOKEN, token)
+            putExtra(EXTRA_MEMBER_ID, reminder.memberId)
             when (reminder.type) {
                 ReminderType.GLUCOSE_TEST -> {
                     putExtra(EXTRA_NAV_ACTION, NAV_ADD_RECORD)
+                    putExtra(EXTRA_REMINDER_ID, reminder.id)
                     reminder.period?.let { putExtra(EXTRA_PERIOD, it.name) }
                 }
                 ReminderType.MEDICATION, ReminderType.INSULIN -> {
@@ -73,9 +77,11 @@ object ReminderNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val displayTitle = reminder.title.ifBlank {
+        val baseTitle = reminder.title.ifBlank {
             ReminderTimeCalculator.defaultTitle(reminder.type, reminder.period)
         }
+        val cleanMemberName = memberName?.trim()?.takeIf { it.isNotEmpty() }
+        val displayTitle = if (cleanMemberName != null) "【$cleanMemberName】$baseTitle" else baseTitle
         val privateText = when (reminder.type) {
             ReminderType.GLUCOSE_TEST -> {
                 val periodText = reminder.period?.timeLabel?.let { "${it}测血糖时间到了，" } ?: "测血糖时间到了，"
@@ -137,6 +143,8 @@ object ReminderNotificationHelper {
         context: Context,
         period: Period,
         instanceId: Long,
+        memberId: Long,
+        memberName: String? = null,
     ): Boolean {
         ReminderChannels.ensureCreated(context)
         val status = ReminderPermissionHelper.inspect(context)
@@ -152,6 +160,7 @@ object ReminderNotificationHelper {
             putExtra(EXTRA_NAV_ACTION, NAV_POST_MEAL_RECORD)
             putExtra(EXTRA_PERIOD, period.name)
             putExtra(EXTRA_TIMER_INSTANCE_ID, instanceId)
+            putExtra(EXTRA_MEMBER_ID, memberId)
         }
 
         val contentIntent = PendingIntent.getActivity(
@@ -170,9 +179,13 @@ object ReminderNotificationHelper {
             .setAutoCancel(true)
             .build()
 
+        val cleanMemberName = memberName?.trim()?.takeIf { it.isNotEmpty() }
+        val baseTitle = "${period.timeLabel}测量时间到了"
+        val privateTitle = if (cleanMemberName != null) "【$cleanMemberName】$baseTitle" else baseTitle
+
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("${period.timeLabel}测量时间到了")
+            .setContentTitle(privateTitle)
             .setContentText("可以记录这次测量了")
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
