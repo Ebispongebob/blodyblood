@@ -149,7 +149,7 @@ private fun AppUpdateDialog(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
-                            text = "来源：GitHub Releases",
+                            text = if (state.release.ossDownloadEnabled) "优先从官方镜像下载" else "来源：GitHub Releases",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }

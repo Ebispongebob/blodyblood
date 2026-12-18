@@ -126,7 +126,20 @@ class AppUpdateViewModel @Inject constructor(
 
     fun onInstallUpdateClicked(onLaunchIntent: (Intent) -> Boolean) {
         val current = updateDialogFlow.value as? UpdateDialogState.Downloaded ?: return
-        when (val result = appUpdateManager.prepareInstall(current.apkFile)) {
+        if (updateJob?.isActive == true) return
+        updateJob = viewModelScope.launch {
+            val result = appUpdateManager.prepareInstall(current.apkFile, current.release)
+            if (dialog.value !== current) return@launch
+            handleInstallResult(current, result, onLaunchIntent)
+        }
+    }
+
+    private fun handleInstallResult(
+        current: UpdateDialogState.Downloaded,
+        result: ApkInstallCheckResult,
+        onLaunchIntent: (Intent) -> Boolean,
+    ) {
+        when (result) {
             ApkInstallCheckResult.NeedsUnknownSourcesPermission -> {
                 updateDialogFlow.value = current.copy(permissionHint = true)
                 onLaunchIntent(appUpdateManager.buildUnknownSourcesSettingsIntent())
