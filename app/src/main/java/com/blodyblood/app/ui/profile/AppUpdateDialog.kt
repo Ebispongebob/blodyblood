@@ -13,17 +13,45 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.blodyblood.app.ui.theme.BlodySpacing
 import com.blodyblood.app.update.ReleaseInfo
 import com.blodyblood.app.update.formatFileSize
 
 @Composable
-fun AppUpdateDialog(
+fun AppUpdateHost(viewModel: AppUpdateViewModel) {
+    LaunchedEffect(viewModel) { viewModel.checkOnStartup() }
+    val dialog by viewModel.dialog.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    dialog?.let { dialogState ->
+        AppUpdateDialog(
+            state = dialogState,
+            palette = rememberProfilePalette(),
+            onDismiss = viewModel::cancelAndDismissUpdateDialog,
+            onRetryCheck = viewModel::retryUpdateCheck,
+            onStartDownload = viewModel::startDownload,
+            onInstallClick = {
+                viewModel.onInstallUpdateClicked { intent ->
+                    runCatching {
+                        context.startActivity(intent)
+                        true
+                    }.getOrDefault(false)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun AppUpdateDialog(
     state: UpdateDialogState,
     palette: ProfilePalette,
     onDismiss: () -> Unit,

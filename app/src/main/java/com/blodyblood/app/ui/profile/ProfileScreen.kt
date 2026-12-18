@@ -82,6 +82,7 @@ import com.blodyblood.app.ui.theme.LocalBlodyColors
 
 @Composable
 fun ProfileScreen(
+    onCheckUpdate: () -> Unit,
     onOpenTargets: () -> Unit,
     onOpenExport: () -> Unit,
     onOpenReminders: () -> Unit,
@@ -420,8 +421,7 @@ fun ProfileScreen(
                         title = "检查更新",
                         trailingText = "v${state.currentVersionName}",
                         palette = palette,
-                        enabled = state.updateDialog == null,
-                        onClick = viewModel::startUpdateCheck,
+                        onClick = onCheckUpdate,
                     )
                 }
             }
@@ -458,24 +458,6 @@ fun ProfileScreen(
                     .background(Color.White),
             )
         }
-    }
-
-    state.updateDialog?.let { dialogState ->
-        AppUpdateDialog(
-            state = dialogState,
-            palette = palette,
-            onDismiss = viewModel::cancelAndDismissUpdateDialog,
-            onRetryCheck = viewModel::retryUpdateCheck,
-            onStartDownload = viewModel::startDownload,
-            onInstallClick = {
-                viewModel.onInstallUpdateClicked { intent ->
-                    runCatching {
-                        context.startActivity(intent)
-                        true
-                    }.getOrDefault(false)
-                }
-            },
-        )
     }
 }
 

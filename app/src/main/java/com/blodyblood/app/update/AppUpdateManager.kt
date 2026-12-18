@@ -13,6 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -22,6 +24,7 @@ import java.net.URL
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,6 +33,11 @@ import javax.inject.Singleton
 class AppUpdateManager @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
+
+    private val startupCheckClaimed = AtomicBoolean()
+    private val checkMutex = Mutex()
+
+    fun claimStartupCheck(): Boolean = startupCheckClaimed.compareAndSet(false, true)
 
     fun getCurrentVersionName(): String = runCatching {
         val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -44,7 +52,11 @@ class AppUpdateManager @Inject constructor(
         packageInfo.versionName.orEmpty()
     }.getOrDefault("")
 
-    suspend fun checkForUpdate(): UpdateCheckResult = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdate(): UpdateCheckResult = checkMutex.withLock {
+        fetchLatestRelease()
+    }
+
+    private suspend fun fetchLatestRelease(): UpdateCheckResult = withContext(Dispatchers.IO) {
         val currentVersionName = getCurrentVersionName()
         val currentVersion = AppVersionParser.parse(currentVersionName)
             ?: return@withContext UpdateCheckResult.Error(GENERIC_CHECK_ERROR)

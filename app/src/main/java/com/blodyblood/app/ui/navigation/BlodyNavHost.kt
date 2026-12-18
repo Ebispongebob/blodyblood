@@ -41,6 +41,8 @@ import com.blodyblood.app.ui.members.MemberAvatarPalette
 import com.blodyblood.app.ui.members.MemberEditDialog
 import com.blodyblood.app.ui.members.MemberSwitcherBottomSheet
 import com.blodyblood.app.ui.members.MemberSwitcherViewModel
+import com.blodyblood.app.ui.profile.AppUpdateHost
+import com.blodyblood.app.ui.profile.AppUpdateViewModel
 import com.blodyblood.app.ui.profile.BackupPrivacyScreen
 import com.blodyblood.app.ui.profile.ProfileScreen
 import com.blodyblood.app.ui.profile.TargetSettingsScreen
@@ -72,6 +74,7 @@ fun BlodyApp(
     navController: NavHostController = rememberNavController(),
     pendingNavEvent: ReminderNavEvent? = null,
     onConsumeNavEvent: (String) -> Unit = {},
+    updateViewModel: AppUpdateViewModel = hiltViewModel(),
     reminderNavViewModel: ReminderNavViewModel = hiltViewModel(),
     memberSwitcherViewModel: MemberSwitcherViewModel = hiltViewModel(),
 ) {
@@ -157,6 +160,8 @@ fun BlodyApp(
         reminderNavViewModel.markConsumed(event.token)
         onConsumeNavEvent(event.token)
     }
+
+    AppUpdateHost(updateViewModel)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -265,6 +270,7 @@ fun BlodyApp(
             }
             composable(Routes.PROFILE) {
                 ProfileScreen(
+                    onCheckUpdate = updateViewModel::startUpdateCheck,
                     onOpenTargets = {
                         navController.navigate(Routes.TARGET_SETTINGS) { launchSingleTop = true }
                     },
