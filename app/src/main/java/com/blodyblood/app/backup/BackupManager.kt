@@ -55,7 +55,7 @@ class BackupManager @Inject constructor(
         val stamp = Instant.ofEpochMilli(nowMillis)
             .atZone(ZoneId.systemDefault())
             .format(FILE_TIMESTAMP_FORMATTER)
-        return "BlodyBlood_backup_$stamp.json"
+        return "控糖伙伴_backup_$stamp.json"
     }
 
     suspend fun exportEncryptedBackup(

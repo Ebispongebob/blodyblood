@@ -1,4 +1,4 @@
-# BlodyBlood
+# 控糖伙伴
 
 Android 血糖记录应用，基于 Kotlin、Jetpack Compose、Material 3、Room 与 Hilt 构建。
 

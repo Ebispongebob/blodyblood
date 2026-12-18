@@ -302,7 +302,7 @@ fun AppUpdateDialog(
                         )
                         if (state.permissionHint) {
                             Text(
-                                text = "请在系统设置中允许 BlodyBlood 安装未知应用，返回后再次点击安装更新",
+                                text = "请在系统设置中允许控糖伙伴安装未知应用，返回后再次点击安装更新",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.warn,
                             )
