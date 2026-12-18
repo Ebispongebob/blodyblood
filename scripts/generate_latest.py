@@ -6,6 +6,14 @@ import re
 import subprocess
 from pathlib import Path
 
+
+def unique_object(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError('清单包含重复键')
+    return fields
+
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('apk', type=Path)
 source = parser.add_mutually_exclusive_group(required=True)
@@ -16,7 +24,7 @@ args = parser.parse_args()
 enabled = args.initial
 if args.previous:
     try:
-        previous = json.loads(args.previous.read_text(encoding='utf-8'))
+        previous = json.loads(args.previous.read_text(encoding='utf-8'), object_pairs_hook=unique_object)
     except (OSError, ValueError):
         parser.error('无法读取或解析当前清单，请重新获取，禁止改用 --initial')
     if not isinstance(previous, dict) or type(previous.get('ossDownloadEnabled')) is not bool:
