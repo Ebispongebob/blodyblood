@@ -8,15 +8,20 @@ from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('apk', type=Path)
-parser.add_argument('--previous', type=Path, help='当前线上清单的本地副本，缺省关闭镜像')
+source = parser.add_mutually_exclusive_group(required=True)
+source.add_argument('--initial', action='store_true', help='仅限确认从未发布过清单时使用，启用镜像')
+source.add_argument('--previous', type=Path, help='继承当前线上清单的镜像开关')
 args = parser.parse_args()
 
-enabled = False
+enabled = args.initial
 if args.previous:
-    previous = json.loads(args.previous.read_text(encoding='utf-8'))
-    enabled = previous.get('ossDownloadEnabled', False)
-    if type(enabled) is not bool:
-        parser.error('ossDownloadEnabled 必须是布尔值')
+    try:
+        previous = json.loads(args.previous.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        parser.error('无法读取或解析当前清单，请重新获取，禁止改用 --initial')
+    if not isinstance(previous, dict) or type(previous.get('ossDownloadEnabled')) is not bool:
+        parser.error('当前清单必须包含布尔值 ossDownloadEnabled')
+    enabled = previous['ossDownloadEnabled']
 
 apk = args.apk
 subprocess.run(['apksigner', 'verify', str(apk)], check=True, stdout=subprocess.DEVNULL)

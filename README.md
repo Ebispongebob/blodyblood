@@ -36,16 +36,40 @@ Android 血糖记录应用，基于 Kotlin、Jetpack Compose、Material 3、Room
 
 ### 本地生成
 
-将 Android SDK Build Tools 中的 `apksigner` 和 `aapt` 加入 `PATH`。用 Python 3 和最终签名的 APK 生成候选清单。示例沿用 1.4.0，发新版时替换文件名。
+将 Android SDK Build Tools 的 `apksigner` 和 `aapt` 加入 `PATH`。以下命令还需要 Python 3、`curl` 和 `jq`。在仓库根目录执行，按实际版本替换最终签名的 APK 文件名。脚本检查签名有效性、包名和文件名，从 APK 读取版本名及版本码，计算大小和 SHA256。所有命令只生成本地候选文件。任何一步失败都要停止，禁止使用残留文件。
+
+**首次初始化**。仅在通过发布记录和存储端确认从未发布过清单时执行。`--initial` 明确生成 `ossDownloadEnabled=true`，默认从 OSS 下载。
 
 ```bash
-python3 scripts/generate_latest.py blodyblood-1.4.0.apk --previous current.json > latest.next.json
+python3 scripts/generate_latest.py blodyblood-1.4.0.apk --initial > latest.next.json &&
+jq -e '.ossDownloadEnabled == true' latest.next.json
 ```
 
-`current.json` 是当前线上清单的本地副本。脚本检查签名有效性、包名和文件名，从 APK 读取 `versionName` 和 `versionCode`，计算字节数 `size` 与 `sha256`，生成固定的 `apkUrl` 和 `githubUrl`。输入与输出必须用不同文件。缺少副本时省略 `--previous`，生成器默认关闭镜像。旧清单缺少开关也按关闭生成。开关类型错误时生成失败，禁止发布失败的输出。
+**后续发版**。每次重新获取线上清单，继承原布尔值，包括 `false`。`--previous` 和 `--initial` 必须且只能选一个。遇到 403、超时、文件缺失、解析失败、开关缺失或类型错误时，先恢复读取或核实并修复原清单，禁止改用 `--initial`。
 
-### 发布顺序
+```bash
+curl -fsS --max-time 20 https://apk.gaminghot.site/latest.json -o current.json &&
+python3 scripts/generate_latest.py blodyblood-1.4.0.apk --previous current.json > latest.next.json &&
+jq -e --slurpfile old current.json '.ossDownloadEnabled == $old[0].ossDownloadEnabled' latest.next.json
+```
 
-1. 提升版本名和版本码。用 `apksigner verify --print-certs` 核对最终 APK 与上一正式版证书摘要一致。将同一文件作为 `vX.Y.Z` 正式版的 `blodyblood-X.Y.Z.apk` 资产，核对 GitHub 返回的 `size` 和 `digest`。
-2. 镜像启用时，先将同一文件放到 `releases/vX.Y.Z/blodyblood-X.Y.Z.apk`。从候选清单的两个下载地址取回文件，逐一核对字节数和 SHA256。镜像无法验证时保持 `false`，必须验证 GitHub 文件。
-3. 更新前重新读取线上开关，若期间发生变化，重新生成并复核。最后才替换 `latest.json`，对清单使用 `Cache-Control: no-cache`，回读核对。停用时只把开关改为 `false`，保留版本和校验字段。恢复前单独验证同版镜像，再明确改为 `true`。切勿用旧候选清单覆盖停用操作。开关在下次检查时生效，不中断已经开始的下载。
+**停用或恢复**。每次先重新获取当前清单。停用时执行第一组命令。恢复前先验证同版 OSS 文件，再单独执行第二组命令。两组均只改开关。
+
+```bash
+# 停用
+curl -fsS --max-time 20 https://apk.gaminghot.site/latest.json -o current.json &&
+jq -e 'select(.ossDownloadEnabled == true) | .ossDownloadEnabled = false' current.json > latest.next.json
+```
+
+```bash
+# 恢复
+curl -fsS --max-time 20 https://apk.gaminghot.site/latest.json -o current.json &&
+jq -e 'select(.ossDownloadEnabled == false) | .ossDownloadEnabled = true' current.json > latest.next.json
+```
+
+### 上线前核对与发布顺序
+
+1. 发新版时提升版本名和版本码。用 `apksigner verify --print-certs` 核对最终 APK 与上一正式版证书摘要一致。将同一文件作为 `vX.Y.Z` 正式版的 `blodyblood-X.Y.Z.apk` 资产，核对 GitHub 返回的 `size` 和 `digest`。
+2. 启用镜像前，先将同一文件放到 `releases/vX.Y.Z/blodyblood-X.Y.Z.apk`。从候选清单的 `githubUrl` 和启用时的 `apkUrl` 取回文件，逐一核对字节数和 SHA256。镜像无法验证时禁止开启，始终验证 GitHub 文件。
+3. 检查 `jq . latest.next.json` 的版本、地址、大小、摘要和开关。仅切换开关时，用 `diff -u current.json latest.next.json` 确认其他字段未变。替换前重新核对线上清单，若发生变化则重新生成并复核，防止覆盖刚执行的停用操作。首次初始化则再次确认尚无清单。
+4. 最后才替换 `latest.json`，设置 `Cache-Control: no-cache` 并回读核对。开关在下次检查时生效，不中断已经开始的下载。
