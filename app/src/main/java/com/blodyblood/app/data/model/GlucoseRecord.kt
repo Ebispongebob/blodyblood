@@ -33,4 +33,6 @@ data class GlucoseRecord(
     val createdAt: Long,
     @ColumnInfo(name = "updated_at")
     val updatedAt: Long,
+    @ColumnInfo(name = "meal_tag")
+    val mealTag: MealTag? = null,
 )

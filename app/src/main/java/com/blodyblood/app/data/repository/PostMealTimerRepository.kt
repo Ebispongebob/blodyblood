@@ -43,6 +43,7 @@ data class PostMealTimerState(
     val dueWallMillis: Long = 0L,
     val startedElapsedRealtime: Long = 0L,
     val durationMillis: Long = POST_MEAL_DURATION_MILLIS,
+    val cheatMeal: Boolean = false,
     val dueNotified: Boolean = false,
     val bootCountAtStart: Int = -1,
 ) {
@@ -90,7 +91,8 @@ interface PostMealTimerRepository {
     val notificationPermissionRequested: Flow<Boolean>
 
     suspend fun currentState(): PostMealTimerState
-    suspend fun start(period: Period, memberId: Long): PostMealTimerState
+    suspend fun restoreForScheduling(): PostMealTimerState
+    suspend fun start(period: Period, memberId: Long, hours: Int, cheatMeal: Boolean): PostMealTimerState
     suspend fun markDue(instanceId: Long, notified: Boolean): Boolean
     suspend fun clear(expectedInstanceId: Long? = null): Boolean
     suspend fun markNotificationPermissionRequested()
@@ -111,7 +113,31 @@ class PostMealTimerRepositoryImpl @Inject constructor(
 
     override suspend fun currentState(): PostMealTimerState = toState(dataStore.data.first())
 
-    override suspend fun start(period: Period, memberId: Long): PostMealTimerState {
+    override suspend fun restoreForScheduling(): PostMealTimerState {
+        val boot = currentBootCount()
+        val restored = dataStore.edit { prefs ->
+            val timer = toState(prefs)
+            if (timer.status != PostMealTimerStatus.RUNNING || boot < 0) return@edit
+            val now = System.currentTimeMillis()
+            val elapsed = SystemClock.elapsedRealtime()
+            if (timer.bootCountAtStart != boot) {
+                // 跨重启只用一次系统时间恢复进度，之后继续按本次开机的单调时钟计时。
+                val remaining = (timer.dueWallMillis - now).coerceIn(0L, timer.durationMillis)
+                prefs[KEY_STARTED_ELAPSED] = elapsed - (timer.durationMillis - remaining)
+                prefs[KEY_BOOT_COUNT] = boot
+                prefs[KEY_DUE_WALL] = now + remaining
+            } else {
+                // 用户调时后保存新的到期时间，供下次重启恢复。
+                val due = timer.effectiveDueWallMillis(now, elapsed, boot)
+                if (kotlin.math.abs(due - timer.dueWallMillis) >= 1000L) prefs[KEY_DUE_WALL] = due
+            }
+        }
+        return toState(restored)
+    }
+
+    override suspend fun start(period: Period, memberId: Long, hours: Int, cheatMeal: Boolean): PostMealTimerState {
+        require(hours in 1..2)
+        val duration = hours * 3_600_000L
         require(period in POST_MEAL_PERIODS) { "餐后计时仅支持早、午、晚餐后时段" }
         val nowWall = System.currentTimeMillis()
         val nowElapsed = SystemClock.elapsedRealtime()
@@ -120,7 +146,7 @@ class PostMealTimerRepositoryImpl @Inject constructor(
         dataStore.edit { prefs ->
             val prevId = prefs[KEY_LAST_INSTANCE_ID] ?: 0L
             val nextId = maxOf(prevId + 1L, nowWall)
-            val dueWall = nowWall + POST_MEAL_DURATION_MILLIS
+            val dueWall = nowWall + duration
             prefs[KEY_LAST_INSTANCE_ID] = nextId
             prefs[KEY_STATUS] = PostMealTimerStatus.RUNNING.name
             prefs[KEY_INSTANCE_ID] = nextId
@@ -129,7 +155,8 @@ class PostMealTimerRepositoryImpl @Inject constructor(
             prefs[KEY_STARTED_WALL] = nowWall
             prefs[KEY_DUE_WALL] = dueWall
             prefs[KEY_STARTED_ELAPSED] = nowElapsed
-            prefs[KEY_DURATION] = POST_MEAL_DURATION_MILLIS
+            prefs[KEY_DURATION] = duration
+            prefs[KEY_CHEAT_MEAL] = cheatMeal
             prefs[KEY_DUE_NOTIFIED] = false
             prefs[KEY_BOOT_COUNT] = bootCount
             created = PostMealTimerState(
@@ -140,7 +167,8 @@ class PostMealTimerRepositoryImpl @Inject constructor(
                 startedWallMillis = nowWall,
                 dueWallMillis = dueWall,
                 startedElapsedRealtime = nowElapsed,
-                durationMillis = POST_MEAL_DURATION_MILLIS,
+                durationMillis = duration,
+                cheatMeal = cheatMeal,
                 dueNotified = false,
                 bootCountAtStart = bootCount,
             )
@@ -178,6 +206,7 @@ class PostMealTimerRepositoryImpl @Inject constructor(
             prefs.remove(KEY_DUE_WALL)
             prefs.remove(KEY_STARTED_ELAPSED)
             prefs.remove(KEY_DURATION)
+            prefs.remove(KEY_CHEAT_MEAL)
             prefs.remove(KEY_DUE_NOTIFIED)
             prefs.remove(KEY_BOOT_COUNT)
             cleared = true
@@ -214,6 +243,7 @@ class PostMealTimerRepositoryImpl @Inject constructor(
             startedWallMillis = prefs[KEY_STARTED_WALL] ?: 0L,
             dueWallMillis = prefs[KEY_DUE_WALL] ?: 0L,
             startedElapsedRealtime = prefs[KEY_STARTED_ELAPSED] ?: 0L,
+            cheatMeal = prefs[KEY_CHEAT_MEAL] ?: false,
             durationMillis = prefs[KEY_DURATION] ?: POST_MEAL_DURATION_MILLIS,
             dueNotified = prefs[KEY_DUE_NOTIFIED] ?: false,
             bootCountAtStart = prefs[KEY_BOOT_COUNT] ?: -1,
@@ -231,6 +261,7 @@ class PostMealTimerRepositoryImpl @Inject constructor(
         private val KEY_STARTED_WALL = longPreferencesKey("started_wall_millis")
         private val KEY_DUE_WALL = longPreferencesKey("due_wall_millis")
         private val KEY_STARTED_ELAPSED = longPreferencesKey("started_elapsed_realtime")
+        private val KEY_CHEAT_MEAL = booleanPreferencesKey("cheat_meal")
         private val KEY_DURATION = longPreferencesKey("duration_millis")
         private val KEY_DUE_NOTIFIED = booleanPreferencesKey("due_notified")
         private val KEY_BOOT_COUNT = intPreferencesKey("boot_count_at_start")

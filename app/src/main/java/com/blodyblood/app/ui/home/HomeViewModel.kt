@@ -1,5 +1,6 @@
 package com.blodyblood.app.ui.home
 
+import com.blodyblood.app.data.model.MealTag
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.blodyblood.app.data.model.FamilyMember
@@ -88,6 +89,7 @@ data class HomeRecordItem(
     val clockText: String,
     val listTimeText: String,
     val detailTimeText: String,
+    val mealTag: MealTag?,
     val tags: List<Pair<RecordTagType, String>>,
     val note: String,
     val roundingBoundaryNotice: String? = null,
@@ -104,6 +106,7 @@ data class HomeRecordItem(
         detailTimeText = detailTimeText,
         status = status,
         targetRangeWithUnit = targetRangeWithUnit,
+        mealTag = mealTag,
         tags = tags,
         note = note,
         roundingBoundaryNotice = roundingBoundaryNotice,
@@ -315,6 +318,7 @@ class HomeViewModel @Inject constructor(
             clockText = clock,
             listTimeText = formatListTime(zoned, window.today),
             detailTimeText = "${formatShortDate(localDate, window.today)} $clock",
+            mealTag = mealTag,
             tags = GlucoseRecordTags.deserialize(tagsJson),
             note = note,
             roundingBoundaryNotice = buildRoundingBoundaryNotice(

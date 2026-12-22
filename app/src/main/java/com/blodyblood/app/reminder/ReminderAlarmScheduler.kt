@@ -139,7 +139,7 @@ class ReminderAlarmScheduler @Inject constructor(
             scheduleReminder(reminder, fromMillis = nowWall)
         }
 
-        val timerState = runCatching { postMealTimerRepository.currentState() }.getOrNull() ?: return
+        val timerState = runCatching { postMealTimerRepository.restoreForScheduling() }.getOrNull() ?: return
         if (timerState.status == PostMealTimerStatus.RUNNING && timerState.period != null) {
             val nowElapsed = SystemClock.elapsedRealtime()
             val bootCount = postMealTimerRepository.currentBootCount()

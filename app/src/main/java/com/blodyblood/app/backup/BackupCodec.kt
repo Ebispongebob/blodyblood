@@ -1,5 +1,7 @@
 package com.blodyblood.app.backup
 
+import com.blodyblood.app.data.model.MealTag
+import com.blodyblood.app.data.model.GlucoseRecordTags
 import com.blodyblood.app.data.model.FamilyMember
 import com.blodyblood.app.data.model.GlucoseRecord
 import com.blodyblood.app.data.model.GlucoseUnit
@@ -55,6 +57,7 @@ data class BackupRecordEntry(
     val period: Period,
     val measuredAt: Long,
     val tagsJson: String,
+    val mealTag: MealTag? = null,
     val note: String,
     val source: RecordSource,
     val createdAt: Long,
@@ -67,6 +70,7 @@ data class BackupRecordEntry(
         period = period,
         measuredAt = measuredAt,
         tagsJson = tagsJson,
+        mealTag = mealTag,
         note = note,
         source = source,
         createdAt = createdAt,
@@ -188,6 +192,7 @@ object BackupCodec {
                                 put("period", r.period.name)
                                 put("measuredAt", r.measuredAt)
                                 put("tagsJson", r.tagsJson)
+                                r.mealTag?.let { put("mealTag", it.name) }
                                 put("note", r.note)
                                 put("source", r.source.name)
                                 put("createdAt", r.createdAt)
@@ -413,6 +418,11 @@ object BackupCodec {
         }
         val tagsJson = requireString(obj, "tagsJson", "${prefix}关联事件字段无效")
         validateTagsJson(tagsJson, prefix)
+        val mealTag = if (obj.isNull("mealTag")) null else {
+            MealTag.entries.firstOrNull { it.name == obj.optString("mealTag") }
+                ?.takeIf { GlucoseRecordTags.deserialize(tagsJson).any { it.first == RecordTagType.DIET } }
+                ?: throw BackupFormatException(prefix + "餐食标签无效")
+        }
         val note = requireString(obj, "note", "${prefix}备注字段无效")
         if (note.length > BackupPayload.MAX_NOTE_LENGTH) {
             throw BackupFormatException("${prefix}备注长度超出上限")
@@ -431,6 +441,7 @@ object BackupCodec {
             period = period,
             measuredAt = measuredAt,
             tagsJson = tagsJson,
+            mealTag = mealTag,
             note = note,
             source = source,
             createdAt = createdAt,

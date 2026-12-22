@@ -1,5 +1,6 @@
 package com.blodyblood.app.ui.history
 
+import com.blodyblood.app.data.model.MealTag
 import com.blodyblood.app.data.model.GlucoseRecord
 import com.blodyblood.app.data.model.GlucoseRecordTags
 import com.blodyblood.app.data.model.GlucoseUnit
@@ -30,6 +31,7 @@ data class RecordListItem(
     val detailTimeText: String,
     val status: GlucoseStatus,
     val targetRangeWithUnit: String,
+    val mealTag: MealTag?,
     val tags: List<Pair<RecordTagType, String>>,
     val note: String,
     val roundingBoundaryNotice: String? = null,
@@ -88,6 +90,7 @@ fun GlucoseRecord.toRecordListItem(
         status = status,
         targetRangeWithUnit = "${formatGlucose(range.start, unit)}–${formatGlucose(range.endInclusive, unit)} ${unit.symbol}",
         tags = parsedTags,
+        mealTag = mealTag,
         note = note,
         roundingBoundaryNotice = buildRoundingBoundaryNotice(
             valueMmol = valueMmol,

@@ -361,6 +361,7 @@ object PdfReportGenerator {
         } finally {
             document.close()
         }
+        correctFoodCharacterMapping(outputFile)
     }
 
     private fun drawReportHeaderAndSummary(

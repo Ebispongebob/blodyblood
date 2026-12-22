@@ -1,5 +1,8 @@
 package com.blodyblood.app.ui.trends
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Switch
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -105,6 +108,9 @@ fun TrendsScreen(
 
     var activeInfoSheet by remember { mutableStateOf<TrendInfoSheetType?>(null) }
 
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.setExcludeCheatMeals(false) }
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -191,7 +197,10 @@ fun TrendsScreen(
         ) {
             val summary = state.summary
             if (state.points.isEmpty() || summary == null) {
-                TrendsEmptyCard(
+                if (state.excludeCheatMeals) {
+                    BlodyCard { MealExclusion(state, viewModel::setExcludeCheatMeals) }
+                }
+                if (state.excludedCount == 0) TrendsEmptyCard(
                     hasAnyVisibleRecord = state.hasAnyVisibleRecord,
                     range = state.range,
                     palette = palette,
@@ -219,6 +228,8 @@ fun TrendsScreen(
                 )
 
                 TirDistributionCard(
+                    state = state,
+                    onExcludeChange = viewModel::setExcludeCheatMeals,
                     summary = summary,
                     palette = palette,
                     onClick = { activeInfoSheet = TrendInfoSheetType.TIR },
@@ -314,9 +325,38 @@ private fun RangeSegmentedPill(
     }
 }
 
+@Composable
+private fun MealExclusion(state: TrendsUiState, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("目标区间分布 (TIR)", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Row(
+            Modifier.toggleable(state.excludeCheatMeals, role = Role.Switch, onValueChange = onChange),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("排除放纵餐", style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.width(6.dp))
+            Switch(checked = state.excludeCheatMeals, onCheckedChange = null)
+        }
+    }
+    if (state.excludeCheatMeals) {
+        val overall = state.overallTir?.let { "$it%" } ?: "—"
+        val daily = state.summary?.let { it.tirPercentRounded.toString() + "%" } ?: "—"
+        Text(
+            "已排除 " + state.excludedCount + " 条放纵餐记录 · 整体达标率 $overall → 日常达标率 $daily",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (state.excludedCount > 0 && state.summary == null) {
+            Text("排除后暂无记录，可关闭开关查看全部记录")
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TirDistributionCard(
+    state: TrendsUiState,
+    onExcludeChange: (Boolean) -> Unit,
     summary: TrendPeriodSummary,
     palette: TrendsPalette,
     onClick: () -> Unit,
@@ -331,26 +371,7 @@ private fun TirDistributionCard(
             .clip(RoundedCornerShape(20.dp))
             .clickable(role = Role.Button, onClick = onClick),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "目标区间分布 (TIR)",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                color = palette.ink,
-            )
-            Icon(
-                imageVector = Icons.Outlined.Info,
-                contentDescription = "达标率说明",
-                tint = palette.secondary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
+        MealExclusion(state, onExcludeChange)
 
         Spacer(Modifier.height(12.dp))
 
@@ -560,6 +581,15 @@ private fun AverageMetricTile(
             ),
         )
         Spacer(Modifier.height(4.dp))
+        Text(
+            text = if (summary.count >= 2) {
+                "标准差 ${summary.formattedStdDev} ${unit.symbol}"
+            } else {
+                "标准差 —（不足 2 条）"
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.ink,
+        )
         Text(
             text = summary.stabilityText,
             style = MaterialTheme.typography.labelMedium.copy(

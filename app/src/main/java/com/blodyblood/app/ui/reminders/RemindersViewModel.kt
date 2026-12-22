@@ -159,6 +159,9 @@ class RemindersViewModel @Inject constructor(
 
     fun startPostMealTimer(
         period: Period,
+        hours: Int,
+        cheatMeal: Boolean,
+        memberId: Long,
         onMessage: (String) -> Unit,
     ) {
         if (timerBusyFlow.value) return
@@ -166,6 +169,7 @@ class RemindersViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val activeMember = familyMemberRepository.getActiveMember()
+                if (activeMember.id != memberId) return@launch
                 val existingTimer = postMealTimerRepository.currentState()
                 if (existingTimer.isActive && existingTimer.memberId != activeMember.id) {
                     val ownerName = runCatching { familyMemberRepository.getById(existingTimer.memberId)?.name }
@@ -174,16 +178,16 @@ class RemindersViewModel @Inject constructor(
                     return@launch
                 }
                 scheduler.cancelPostMealTimer()
-                val started = postMealTimerRepository.start(period, activeMember.id)
+                val started = postMealTimerRepository.start(period, activeMember.id, hours, cheatMeal)
                 val scheduleResult = scheduler.schedulePostMealTimer(started)
                 val perm = ReminderPermissionHelper.inspect(context)
                 permissionStatusFlow.value = perm
 
                 val msg = when {
                     !scheduleResult.scheduled -> "已开始本地计时，但系统调度失败，请留意计时卡片"
-                    !perm.canPostNotifications -> "已开始${period.timeLabel} 2 小时计时，通知已关闭，到点无法收到通知"
-                    !scheduleResult.exact -> "已开始${period.timeLabel} 2 小时计时，未开启精确闹钟，提醒可能略有延迟"
-                    else -> "已开始${period.timeLabel} 2 小时计时"
+                    !perm.canPostNotifications -> "已开始${period.timeLabel} $hours 小时计时，通知已关闭，到点无法收到通知"
+                    !scheduleResult.exact -> "已开始${period.timeLabel} $hours 小时计时，未开启精确闹钟，提醒可能略有延迟"
+                    else -> "已开始${period.timeLabel} $hours 小时计时"
                 }
                 onMessage(msg)
             } catch (e: CancellationException) {
@@ -196,16 +200,16 @@ class RemindersViewModel @Inject constructor(
         }
     }
 
-    fun cancelPostMealTimer(onMessage: (String) -> Unit) {
+    fun cancelPostMealTimer(instanceId: Long, onMessage: (String) -> Unit) {
         if (timerBusyFlow.value) return
         timerBusyFlow.value = true
         viewModelScope.launch {
             try {
                 val current = postMealTimerRepository.currentState()
+                if (current.instanceId != instanceId || current.memberId != familyMemberRepository.getActiveMember().id ||
+                    !postMealTimerRepository.clear(instanceId)
+                ) return@launch
                 scheduler.cancelPostMealTimer()
-                if (current.isActive) {
-                    postMealTimerRepository.clear(current.instanceId)
-                }
                 onMessage("已取消本次计时")
             } catch (e: CancellationException) {
                 throw e
@@ -217,8 +221,9 @@ class RemindersViewModel @Inject constructor(
         }
     }
 
-    fun completePostMealTimerEarly(
-        onOpenAddRecord: (Period) -> Unit,
+    fun recordFromTimer(
+        instanceId: Long,
+        onOpenAddRecord: (Period, Long, Boolean) -> Unit,
         onError: (String) -> Unit,
     ) {
         if (timerBusyFlow.value) return
@@ -227,9 +232,11 @@ class RemindersViewModel @Inject constructor(
             try {
                 val current = postMealTimerRepository.currentState()
                 val period = current.period ?: return@launch
+                if (current.instanceId != instanceId || current.memberId != familyMemberRepository.getActiveMember().id ||
+                    !postMealTimerRepository.clear(instanceId)
+                ) return@launch
                 scheduler.cancelPostMealTimer()
-                postMealTimerRepository.clear(current.instanceId)
-                onOpenAddRecord(period)
+                onOpenAddRecord(period, current.memberId, current.cheatMeal)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -240,44 +247,21 @@ class RemindersViewModel @Inject constructor(
         }
     }
 
-    fun dismissDueTimer(onMessage: (String) -> Unit) {
+    fun dismissDueTimer(instanceId: Long, onMessage: (String) -> Unit) {
         if (timerBusyFlow.value) return
         timerBusyFlow.value = true
         viewModelScope.launch {
             try {
                 val current = postMealTimerRepository.currentState()
+                if (current.instanceId != instanceId || current.memberId != familyMemberRepository.getActiveMember().id ||
+                    !postMealTimerRepository.clear(instanceId)
+                ) return@launch
                 ReminderNotificationHelper.cancelPostMealNotification(context)
-                if (current.isActive) {
-                    postMealTimerRepository.clear(current.instanceId)
-                }
                 onMessage("已关闭本次餐后提醒")
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 onMessage("关闭失败，请重试")
-            } finally {
-                timerBusyFlow.value = false
-            }
-        }
-    }
-
-    fun recordFromDueTimer(
-        onOpenAddRecord: (Period) -> Unit,
-        onError: (String) -> Unit,
-    ) {
-        if (timerBusyFlow.value) return
-        timerBusyFlow.value = true
-        viewModelScope.launch {
-            try {
-                val current = postMealTimerRepository.currentState()
-                val period = current.period ?: return@launch
-                ReminderNotificationHelper.cancelPostMealNotification(context)
-                postMealTimerRepository.clear(current.instanceId)
-                onOpenAddRecord(period)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                onError("操作失败，请重试")
             } finally {
                 timerBusyFlow.value = false
             }

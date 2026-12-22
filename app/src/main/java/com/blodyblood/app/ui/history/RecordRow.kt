@@ -1,5 +1,7 @@
 package com.blodyblood.app.ui.history
 
+import com.blodyblood.app.data.model.MealTag
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -348,6 +350,16 @@ private fun RecordListRowContent(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    if (item.mealTag == MealTag.CHEAT_MEAL) {
+                        val dark = LocalBlodyColors.current.isDark
+                        Text(
+                            "放纵餐",
+                            modifier = Modifier.background(Color(0xFFFF7052).copy(alpha = 0.14f), CircleShape)
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            color = if (dark) Color(0xFFFFA38E) else Color(0xFFAA371F),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
                     item.tags.forEach { (tagType, detail) ->
                         val chipText = detail.trim().ifEmpty { tagType.label }
                         RecordMetaChip(

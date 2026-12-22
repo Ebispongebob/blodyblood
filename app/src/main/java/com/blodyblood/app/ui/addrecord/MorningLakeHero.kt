@@ -1,5 +1,7 @@
 package com.blodyblood.app.ui.addrecord
 
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.KeyboardHide
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -142,6 +144,8 @@ internal fun MorningLakeTopBar(
     canSave: Boolean,
     palette: MorningLakePalette,
     onBack: () -> Unit,
+    showNumberPad: Boolean,
+    onToggleNumberPad: () -> Unit,
     onSave: () -> Unit,
 ) {
     Column(
@@ -169,10 +173,20 @@ internal fun MorningLakeTopBar(
                 )
             }
 
+            IconButton(
+                onClick = onToggleNumberPad,
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 48.dp),
+            ) {
+                Icon(
+                    imageVector = if (showNumberPad) Icons.Outlined.KeyboardHide else Icons.Outlined.Keyboard,
+                    contentDescription = if (showNumberPad) "收起数字键盘" else "展开数字键盘",
+                    tint = palette.heroText,
+                )
+            }
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(horizontal = 64.dp),
+                    .padding(horizontal = 94.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(

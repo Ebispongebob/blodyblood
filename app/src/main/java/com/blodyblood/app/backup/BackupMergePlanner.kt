@@ -1,5 +1,6 @@
 package com.blodyblood.app.backup
 
+import com.blodyblood.app.data.model.MealTag
 import com.blodyblood.app.data.model.FamilyMember
 import com.blodyblood.app.data.model.GlucoseRecord
 import com.blodyblood.app.data.model.GlucoseUnit
@@ -20,6 +21,7 @@ data class RecordContentKey(
     val period: Period,
     val measuredAt: Long,
     val tagsJson: String,
+    val mealTag: MealTag?,
     val note: String,
     val source: RecordSource,
 )
@@ -307,6 +309,7 @@ object BackupMergePlanner {
         period = period,
         measuredAt = measuredAt,
         tagsJson = tagsJson,
+        mealTag = mealTag,
         note = note,
         source = source,
     )
@@ -317,6 +320,7 @@ object BackupMergePlanner {
         period = period,
         measuredAt = measuredAt,
         tagsJson = tagsJson,
+        mealTag = mealTag,
         note = note,
         source = source,
     )

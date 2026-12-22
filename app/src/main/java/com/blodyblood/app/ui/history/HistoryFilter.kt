@@ -1,5 +1,6 @@
 package com.blodyblood.app.ui.history
 
+import com.blodyblood.app.data.model.MealTag
 import com.blodyblood.app.data.model.GlucoseUnit
 import com.blodyblood.app.data.model.Period
 import com.blodyblood.app.domain.GlucoseStatus
@@ -16,6 +17,7 @@ enum class HistoryQuickFilter(val label: String) {
     FASTING("空腹"),
     POST_MEAL("餐后"),
     WITH_NOTE("含备注"),
+    CHEAT_MEAL("放纵餐"),
 }
 
 data class AdvancedFilter(
@@ -193,13 +195,14 @@ fun matchesHistoryFilters(
         HistoryQuickFilter.POST_MEAL -> item.period == Period.AFTER_BREAKFAST ||
             item.period == Period.AFTER_LUNCH ||
             item.period == Period.AFTER_DINNER
+        HistoryQuickFilter.CHEAT_MEAL -> item.mealTag == MealTag.CHEAT_MEAL
         HistoryQuickFilter.WITH_NOTE -> item.trimmedNote.isNotEmpty()
     }
     if (!quickMatched) return false
 
     val needle = query.trim().lowercase()
     if (needle.isNotEmpty()) {
-        val searchMatched = item.note.lowercase().contains(needle) ||
+        val searchMatched = item.mealTag?.label?.contains(needle) == true || item.note.lowercase().contains(needle) ||
             item.period.timeLabel.lowercase().contains(needle) ||
             item.tags.any { (type, detail) ->
                 type.label.lowercase().contains(needle) || detail.lowercase().contains(needle)

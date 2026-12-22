@@ -143,7 +143,7 @@ fun BlodyApp(
         val destination = reminderNavViewModel.resolve(event)
         when (destination) {
             is ResolvedReminderDestination.AddRecord -> {
-                navController.navigate(Routes.addRecord(destination.period, destination.memberId)) {
+                navController.navigate(Routes.addRecord(destination.period, destination.memberId, destination.cheatMeal)) {
                     launchSingleTop = true
                 }
             }
@@ -328,8 +328,8 @@ fun BlodyApp(
                             launchSingleTop = true
                         }
                     },
-                    onOpenAddRecord = { period ->
-                        navController.navigate(Routes.addRecord(period)) { launchSingleTop = true }
+                    onOpenAddRecord = { period, memberId, cheatMeal ->
+                        navController.navigate(Routes.addRecord(period, memberId, cheatMeal)) { launchSingleTop = true }
                     },
                     onShowMessage = showTip,
                 )
@@ -360,6 +360,10 @@ fun BlodyApp(
             composable(
                 route = Routes.ADD_RECORD,
                 arguments = listOf(
+                    navArgument(Routes.ADD_RECORD_CHEAT_ARG) {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
                     navArgument(Routes.ADD_RECORD_PERIOD_ARG) {
                         type = NavType.StringType
                         nullable = true

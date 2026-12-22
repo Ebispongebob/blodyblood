@@ -1,5 +1,6 @@
 package com.blodyblood.app.ui.addrecord
 
+import com.blodyblood.app.data.model.MealTag
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -54,6 +55,7 @@ data class AddRecordUiState(
     val period: Period,
     val measuredAtMillis: Long,
     val note: String = "",
+    val mealTag: MealTag? = null,
     val tagDetails: Map<RecordTagType, String> = emptyMap(),
     val saving: Boolean = false,
     val saved: Boolean = false,
@@ -91,6 +93,7 @@ data class AddRecordUiState(
             } else {
                 storageMmol != originalRecord.valueMmol ||
                     period != initialPeriod ||
+                    mealTag != originalRecord.mealTag ||
                     measuredAtMillis != initialMeasuredAtMillis ||
                     note.trim() != initialNote.trim() ||
                     normalizeTagMap(tagDetails) != normalizeTagMap(initialTagDetails)
@@ -235,6 +238,7 @@ class AddRecordViewModel @Inject constructor(
                         measuredAtMillis = existing.measuredAt,
                         note = existing.note,
                         tagDetails = parsedTags,
+                        mealTag = existing.mealTag?.takeIf { RecordTagType.DIET in parsedTags },
                     )
                 }
                 settingsRepository.observeSettingsForMember(existing.memberId).collect { settings ->
@@ -246,12 +250,16 @@ class AddRecordViewModel @Inject constructor(
                 val targetMember = lockedMemberId?.let { id ->
                     runCatching { familyMemberRepository.getById(id) }.getOrNull()
                 } ?: familyMemberRepository.getActiveMember()
+                val presetCheat = lockedMemberId == targetMember.id &&
+                    savedStateHandle.get<Boolean>(Routes.ADD_RECORD_CHEAT_ARG) == true
                 val initialSettings = settingsRepository.getSettingsForMember(targetMember.id)
                 _uiState.update { state ->
                     state.copy(
                         loading = false,
                         memberId = targetMember.id,
                         memberName = targetMember.name,
+                        tagDetails = if (presetCheat) mapOf(RecordTagType.DIET to "") else emptyMap(),
+                        mealTag = if (presetCheat) MealTag.CHEAT_MEAL else null,
                         settings = initialSettings,
                         unit = initialSettings.unit,
                     )
@@ -351,7 +359,14 @@ class AddRecordViewModel @Inject constructor(
             if (!state.isInteractive) return@update state
             val current = state.tagDetails
             val next = if (current.containsKey(type)) current - type else current + (type to "")
-            state.copy(tagDetails = next)
+            state.copy(tagDetails = next, mealTag = state.mealTag?.takeIf { RecordTagType.DIET in next })
+        }
+    }
+
+    fun onMealTagClick(tag: MealTag) {
+        _uiState.update { state ->
+            if (!state.isInteractive || RecordTagType.DIET !in state.tagDetails) state
+            else state.copy(mealTag = tag.takeUnless { it == state.mealTag })
         }
     }
 
@@ -381,6 +396,7 @@ class AddRecordViewModel @Inject constructor(
                     period = snapshot.period,
                     measuredAt = snapshot.measuredAtMillis,
                     tagsJson = serializedTags,
+                    mealTag = snapshot.mealTag,
                     note = snapshot.note.trim(),
                     updatedAt = now,
                 )
@@ -392,6 +408,7 @@ class AddRecordViewModel @Inject constructor(
                     period = snapshot.period,
                     measuredAt = snapshot.measuredAtMillis,
                     tagsJson = serializedTags,
+                    mealTag = snapshot.mealTag,
                     note = snapshot.note.trim(),
                     source = RecordSource.MANUAL,
                     createdAt = now,

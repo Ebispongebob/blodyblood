@@ -1,5 +1,6 @@
 package com.blodyblood.app.ui.trends
 
+import com.blodyblood.app.data.model.MealTag
 import com.blodyblood.app.data.model.FamilyMember
 import com.blodyblood.app.data.model.GlucoseRecord
 import com.blodyblood.app.data.model.GlucoseRecordTags
@@ -70,6 +71,7 @@ data class TrendPoint(
     val shortDateText: String,
     val clockText: String,
     val detailTimeText: String,
+    val mealTag: MealTag?,
     val tags: List<Pair<RecordTagType, String>>,
     val note: String,
 ) {
@@ -87,6 +89,7 @@ data class TrendPoint(
         detailTimeText = detailTimeText,
         status = status,
         targetRangeWithUnit = targetRangeWithUnit,
+        mealTag = mealTag,
         tags = tags,
         note = note,
     )
@@ -120,6 +123,9 @@ data class TrendPeriodSummary(
 )
 
 data class TrendsUiState(
+    val excludeCheatMeals: Boolean = false,
+    val excludedCount: Int = 0,
+    val overallTir: Int? = null,
     val activeMember: FamilyMember = FamilyMember(
         id = FamilyMemberLimits.DEFAULT_MEMBER_ID,
         name = FamilyMemberLimits.DEFAULT_MEMBER_NAME,
@@ -201,6 +207,7 @@ internal fun buildTrendPoint(
         shortDateText = shortDate,
         clockText = clock,
         detailTimeText = "$detailDate $clock",
+        mealTag = record.mealTag,
         tags = GlucoseRecordTags.deserialize(record.tagsJson),
         note = record.note,
     )

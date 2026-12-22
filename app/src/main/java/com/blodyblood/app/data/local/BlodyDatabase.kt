@@ -10,7 +10,7 @@ import com.blodyblood.app.data.model.Reminder
 
 @Database(
     entities = [GlucoseRecord::class, Reminder::class, FamilyMember::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class BlodyDatabase : RoomDatabase() {
@@ -19,6 +19,12 @@ abstract class BlodyDatabase : RoomDatabase() {
     abstract fun familyMemberDao(): FamilyMemberDao
 
     companion object {
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE glucose_records ADD COLUMN meal_tag TEXT")
+            }
+        }
+
         val MIGRATION_1_2: Migration = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE reminders ADD COLUMN medicine_name TEXT")

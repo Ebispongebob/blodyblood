@@ -1,5 +1,8 @@
 package com.blodyblood.app.ui.reminders
 
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.selection.toggleable
 import android.Manifest
 import android.os.Build
 import android.os.SystemClock
@@ -123,7 +126,7 @@ fun RemindersScreen(
     onBack: () -> Unit,
     onCreateReminder: () -> Unit,
     onEditReminder: (Long) -> Unit,
-    onOpenAddRecord: (Period) -> Unit,
+    onOpenAddRecord: (Period, Long, Boolean) -> Unit,
     onShowMessage: (String) -> Unit,
     viewModel: RemindersViewModel = hiltViewModel(),
 ) {
@@ -133,7 +136,7 @@ fun RemindersScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var showMealPicker by remember { mutableStateOf(false) }
-    var showCancelConfirm by remember { mutableStateOf(false) }
+    var showCancelConfirm by remember(state.timerState.instanceId) { mutableStateOf(false) }
     var showPermissionSheet by remember { mutableStateOf(false) }
     var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     var showNotificationRationale by remember { mutableStateOf(false) }
@@ -273,16 +276,18 @@ fun RemindersScreen(
                     onStartClick = { showMealPicker = true },
                     onCancelClick = { showCancelConfirm = true },
                     onCompleteEarlyClick = {
-                        viewModel.completePostMealTimerEarly(
+                        viewModel.recordFromTimer(
+                            instanceId = state.timerState.instanceId,
                             onOpenAddRecord = onOpenAddRecord,
                             onError = onShowMessage,
                         )
                     },
                     onDismissDueClick = {
-                        viewModel.dismissDueTimer(onMessage = onShowMessage)
+                        viewModel.dismissDueTimer(state.timerState.instanceId, onMessage = onShowMessage)
                     },
                     onRecordDueClick = {
-                        viewModel.recordFromDueTimer(
+                        viewModel.recordFromTimer(
+                            instanceId = state.timerState.instanceId,
                             onOpenAddRecord = onOpenAddRecord,
                             onError = onShowMessage,
                         )
@@ -388,10 +393,11 @@ fun RemindersScreen(
         MealPickerBottomSheet(
             palette = palette,
             onDismiss = { showMealPicker = false },
-            onConfirm = { selectedPeriod ->
+            onConfirm = { selectedPeriod, hours, cheatMeal ->
+                val ownerId = state.activeMember.id
                 showMealPicker = false
                 runWithNotificationPermissionCheck {
-                    viewModel.startPostMealTimer(selectedPeriod, onShowMessage)
+                    viewModel.startPostMealTimer(selectedPeriod, hours, cheatMeal, ownerId, onShowMessage)
                 }
             },
         )
@@ -401,12 +407,12 @@ fun RemindersScreen(
         AlertDialog(
             onDismissRequest = { showCancelConfirm = false },
             title = { Text("取消本次计时？") },
-            text = { Text("取消后将停止本次餐后 2 小时倒计时，也不会再发送本次到点通知。") },
+            text = { Text("取消后将停止本次餐后倒计时，也不会再发送本次到点通知。") },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showCancelConfirm = false
-                        viewModel.cancelPostMealTimer(onShowMessage)
+                        viewModel.cancelPostMealTimer(state.timerState.instanceId, onShowMessage)
                     },
                 ) {
                     Text("取消计时", color = palette.dangerText)
@@ -430,7 +436,7 @@ fun RemindersScreen(
                 action?.invoke()
             },
             title = { Text("开启通知提醒") },
-            text = { Text("为了在测糖、用药和餐后 2 小时到点时提醒你，需要开启通知权限。即使拒绝，仍可在应用内正常计时和保存提醒。") },
+            text = { Text("为了在测糖、用药和餐后计时到点时提醒你，需要开启通知权限。即使拒绝，仍可在应用内正常计时和保存提醒。") },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -600,7 +606,7 @@ private fun PostMealTimerCard(
         otherMemberTimerActive ->
             "同时仅支持一个餐后计时，切换至「${timerOwnerName ?: "该成员"}」可查看或处理"
         timerState.status == PostMealTimerStatus.IDLE ->
-            "吃第一口饭时点击计时（餐后 2 小时）"
+            "吃第一口饭时点击计时（餐后 1 或 2 小时）"
         timerState.status == PostMealTimerStatus.RUNNING -> {
             val effectiveDue = timerState.effectiveDueWallMillis(
                 nowWallMillis = nowWallMillis,
@@ -701,6 +707,9 @@ private fun PostMealTimerCard(
                     }
                 }
 
+                if (timerState.isActive && isOwnedByActiveMember && timerState.cheatMeal) {
+                    Text("已记为放纵餐", color = palette.secondaryText, style = MaterialTheme.typography.bodySmall)
+                }
                 if (otherMemberTimerActive) {
                     val statusHint = if (timerState.status == PostMealTimerStatus.DUE) {
                         "${timerState.period?.timeLabel.orEmpty()} · 已到测量时间"
@@ -1137,7 +1146,7 @@ private fun reminderVisualMeta(
 private fun MealPickerBottomSheet(
     palette: ReminderPalette,
     onDismiss: () -> Unit,
-    onConfirm: (Period) -> Unit,
+    onConfirm: (Period, Int, Boolean) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scheme = MaterialTheme.colorScheme
@@ -1150,6 +1159,8 @@ private fun MealPickerBottomSheet(
         }
     }
     var selected by remember { mutableStateOf(defaultMeal) }
+    var hours by remember { mutableStateOf(2) }
+    var cheatMeal by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1160,6 +1171,7 @@ private fun MealPickerBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp)
                 .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1170,7 +1182,7 @@ private fun MealPickerBottomSheet(
                 color = palette.primaryText,
             )
             Text(
-                text = "从吃第一口饭开始计时，2 小时后提醒测血糖。",
+                text = "从吃第一口饭开始计时，$hours 小时后提醒测血糖。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = palette.secondaryText,
             )
@@ -1216,8 +1228,22 @@ private fun MealPickerBottomSheet(
                 }
             }
 
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (hour in 1..2) {
+                    FilterChip(selected = hours == hour, onClick = { hours = hour },
+                        label = { Text("餐后 $hour 小时") })
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().toggleable(cheatMeal, role = Role.Checkbox) { cheatMeal = it },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Checkbox(checked = cheatMeal, onCheckedChange = null)
+                Text("记为放纵餐")
+            }
             Button(
-                onClick = { onConfirm(selected) },
+                onClick = { onConfirm(selected, hours, cheatMeal) },
                 shape = RoundedCornerShape(28.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = scheme.primary,
@@ -1234,7 +1260,7 @@ private fun MealPickerBottomSheet(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = "开始 2 小时计时",
+                    text = "开始 $hours 小时计时",
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -1266,6 +1292,7 @@ private fun ReminderPermissionBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp)
                 .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

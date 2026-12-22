@@ -3,6 +3,13 @@ package com.blodyblood.app.data.model
 import org.json.JSONArray
 import org.json.JSONObject
 
+enum class MealTag(val label: String) {
+    HOME_COOKED("家常餐"),
+    DINING_OUT("聚餐外食"),
+    CHEAT_MEAL("放纵餐"),
+    SNACK("加餐"),
+}
+
 enum class RecordTagType(val label: String, val presetHint: String) {
     DIET("饮食", "如：米饭稍多"),
     MEDICATION("用药", "如：二甲双胍 500mg"),

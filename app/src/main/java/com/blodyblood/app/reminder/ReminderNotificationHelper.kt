@@ -173,7 +173,7 @@ object ReminderNotificationHelper {
         val publicNotification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("测量提醒")
-            .setContentText("餐后 2 小时测量时间到了")
+            .setContentText("餐后测量时间到了")
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)

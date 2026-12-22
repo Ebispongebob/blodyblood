@@ -1,5 +1,6 @@
 package com.blodyblood.app.export
 
+import com.blodyblood.app.data.model.MealTag
 import com.blodyblood.app.data.model.GlucoseRecord
 import com.blodyblood.app.data.model.GlucoseRecordTags
 import com.blodyblood.app.data.model.GlucoseUnit
@@ -316,11 +317,13 @@ fun buildExportSnapshot(
         var note = ""
         if (includeNotesAndTags) {
             val tags = GlucoseRecordTags.deserialize(record.tagsJson)
-            val byType = tags.groupBy({ it.first }, { it.second.trim() })
-            diet = formatTagGroup(byType[RecordTagType.DIET])
+            val byType = tags.groupBy({ it.first }, { it.second.trim().forReport() })
+            val meal = record.mealTag?.label?.forReport()
+            val details = byType[RecordTagType.DIET].orEmpty()
+            diet = formatTagGroup(if (meal == null) details else listOf(meal) + details)
             medication = formatTagGroup(byType[RecordTagType.MEDICATION])
             exercise = formatTagGroup(byType[RecordTagType.EXERCISE])
-            note = record.note.trim()
+            note = record.note.trim().forReport()
         }
 
         ExportRecordItem(
@@ -352,7 +355,7 @@ fun buildExportSnapshot(
         ExportFormat.PDF -> "pdf"
         ExportFormat.EXCEL -> "xlsx"
     }
-    val safeMemberName = sanitizeExportMemberName(memberName)
+    val safeMemberName = sanitizeExportMemberName(memberName.forReport())
     val fileName = "血糖复诊报告_${safeMemberName}_${startCompact}-${endCompact}.$ext"
     val mimeType = when (format) {
         ExportFormat.PDF -> ExportReportSnapshot.MIME_PDF
@@ -365,7 +368,7 @@ fun buildExportSnapshot(
 
     return ExportReportSnapshot(
         memberId = memberId,
-        memberName = memberName,
+        memberName = memberName.forReport(),
         format = format,
         includeNotesAndTags = includeNotesAndTags,
         startDate = startDate,
@@ -412,6 +415,8 @@ fun buildExportSnapshot(
         mimeType = mimeType,
     )
 }
+
+private fun String.forReport() = replace(MealTag.CHEAT_MEAL.label, "特殊餐食")
 
 private fun formatTagGroup(details: List<String>?): String {
     if (details.isNullOrEmpty()) return ""

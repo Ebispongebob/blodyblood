@@ -1,5 +1,8 @@
 package com.blodyblood.app.ui.addrecord
 
+import com.blodyblood.app.data.model.MealTag
+import com.blodyblood.app.ui.theme.LocalBlodyColors
+import androidx.compose.foundation.layout.FlowRow
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.activity.compose.BackHandler
@@ -61,9 +64,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.KeyboardHide
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -155,6 +155,12 @@ fun AddRecordScreen(
                 canSave = state.canSave,
                 palette = palette,
                 onBack = requestBack,
+                showNumberPad = keypadExpanded && !imeVisible,
+                onToggleNumberPad = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    keypadExpanded = imeVisible || !keypadExpanded
+                },
                 onSave = {
                     focusManager.clearFocus()
                     keyboardController?.hide()
@@ -172,11 +178,6 @@ fun AddRecordScreen(
                 unit = state.unit,
                 keysEnabled = state.isInteractive,
                 showNumberPad = keypadExpanded && !imeVisible,
-                onToggleNumberPad = {
-                    focusManager.clearFocus()
-                    keyboardController?.hide()
-                    keypadExpanded = imeVisible || !keypadExpanded
-                },
                 onDigit = viewModel::onDigit,
                 onDecimal = viewModel::onDecimal,
                 onBackspace = viewModel::onBackspace,
@@ -244,6 +245,8 @@ fun AddRecordScreen(
 
                         AssociatedTagSection(
                             tagDetails = state.tagDetails,
+                            mealTag = state.mealTag,
+                            onMealTagClick = viewModel::onMealTagClick,
                             enabled = state.isInteractive,
                             palette = palette,
                             onToggle = viewModel::onTagToggled,
@@ -547,7 +550,10 @@ private fun sameDay(a: Calendar, b: Calendar): Boolean =
         a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun AssociatedTagSection(
+    mealTag: MealTag?,
+    onMealTagClick: (MealTag) -> Unit,
     tagDetails: Map<RecordTagType, String>,
     enabled: Boolean,
     palette: MorningLakePalette,
@@ -557,8 +563,10 @@ private fun AssociatedTagSection(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Text("关联记录", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = palette.heroText)
             RecordTagType.entries.forEach { type ->
                 TagChip(
                     type = type,
@@ -568,6 +576,42 @@ private fun AssociatedTagSection(
                     onClick = { onToggle(type) },
                     modifier = Modifier.weight(1f),
                 )
+            }
+        }
+
+        AnimatedVisibility(visible = RecordTagType.DIET in tagDetails) {
+            val dark = LocalBlodyColors.current.isDark
+            val border = if (dark) Color(0xFF262C3D) else Color(0xFFE5E7F0)
+            val shape = RoundedCornerShape(12.dp)
+            Column(
+                Modifier.fillMaxWidth().background(if (dark) Color(0xFF181C26) else Color(0xFFF4F5FA), shape)
+                    .border(1.dp, border, shape).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    MealTag.entries.forEach { tag ->
+                        val selected = tag == mealTag
+                        val accent = if (tag == MealTag.CHEAT_MEAL) {
+                            if (dark) Color(0xFFFF7E5F) else Color(0xFFFF7052)
+                        } else if (dark) Color(0xFF6C63FF) else Color(0xFF5B52F0)
+                        val pill = RoundedCornerShape(50)
+                        Row(
+                            Modifier.clip(pill).background(if (selected) accent else palette.cardBg)
+                                .border(1.dp, if (selected) accent else border, pill)
+                                .toggleable(selected, enabled, Role.Checkbox) { onMealTagClick(tag) }
+                                .padding(horizontal = 8.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (selected) Icon(Icons.Filled.Check, null, Modifier.size(15.dp), tint = Color.White)
+                            Text(tag.label, fontSize = 12.sp, color = if (selected) Color.White else palette.heroText)
+                        }
+                    }
+                }
+                Text("仅用于归因分析，趋势页可临时排除", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -648,7 +692,7 @@ private fun TagChip(
                 role = Role.Checkbox,
                 onValueChange = { onClick() },
             )
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 3.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -771,7 +815,6 @@ private fun MorningLakeBottomDock(
     unit: GlucoseUnit,
     keysEnabled: Boolean,
     showNumberPad: Boolean,
-    onToggleNumberPad: () -> Unit,
     onDigit: (Char) -> Unit,
     onDecimal: () -> Unit,
     onBackspace: () -> Unit,
@@ -801,43 +844,31 @@ private fun MorningLakeBottomDock(
                 )
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Button(
+                onClick = onSave,
+                enabled = enabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.saveEnabledBg,
+                    contentColor = palette.saveEnabledText,
+                    disabledContainerColor = palette.saveDisabledBg,
+                    disabledContentColor = palette.saveDisabledText,
+                ),
+                elevation = ButtonDefaults.buttonElevation(
+                    defaultElevation = 0.dp,
+                    pressedElevation = 0.dp,
+                    disabledElevation = 0.dp,
+                ),
             ) {
-                IconButton(onClick = onToggleNumberPad) {
-                    Icon(
-                        imageVector = if (showNumberPad) Icons.Outlined.KeyboardHide else Icons.Outlined.Keyboard,
-                        contentDescription = if (showNumberPad) "收起数字键盘" else "展开数字键盘",
-                        tint = palette.heroText,
-                    )
-                }
-                Button(
-                    onClick = onSave,
-                    enabled = enabled,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.saveEnabledBg,
-                        contentColor = palette.saveEnabledText,
-                        disabledContainerColor = palette.saveDisabledBg,
-                        disabledContentColor = palette.saveDisabledText,
+                Text(
+                    text = if (saving) "保存中..." else saveLabel,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
                     ),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp,
-                        disabledElevation = 0.dp,
-                    ),
-                ) {
-                    Text(
-                        text = if (saving) "保存中..." else saveLabel,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                    )
-                }
+                )
             }
         }
     }

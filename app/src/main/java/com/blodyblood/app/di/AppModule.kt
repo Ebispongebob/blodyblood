@@ -36,7 +36,7 @@ object DataModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): BlodyDatabase =
         Room.databaseBuilder(context, BlodyDatabase::class.java, "blodyblood.db")
-            .addMigrations(BlodyDatabase.MIGRATION_1_2, BlodyDatabase.MIGRATION_2_3)
+            .addMigrations(BlodyDatabase.MIGRATION_1_2, BlodyDatabase.MIGRATION_2_3, BlodyDatabase.MIGRATION_3_4)
             .build()
 
     @Provides

@@ -1,5 +1,6 @@
 package com.blodyblood.app.ui.trends
 
+import com.blodyblood.app.data.model.MealTag
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -40,6 +41,12 @@ class TrendsViewModel @Inject constructor(
     private val familyMemberRepository: FamilyMemberRepository,
 ) : ViewModel() {
 
+    private val excludeCheatMeals = MutableStateFlow(false)
+
+    fun setExcludeCheatMeals(enabled: Boolean) {
+        excludeCheatMeals.value = enabled
+    }
+
     private val rangeFlow = MutableStateFlow(TrendRange.DAYS_7)
     private val selectedRecordIdFlow = MutableStateFlow<Long?>(null)
     private val timeContextFlow = MutableStateFlow(TrendTimeContext.now())
@@ -52,6 +59,7 @@ class TrendsViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .collect {
                     selectedRecordIdFlow.value = null
+                    excludeCheatMeals.value = false
                 }
         }
     }
@@ -61,11 +69,11 @@ class TrendsViewModel @Inject constructor(
             combine(
                 glucoseRepository.observeByMember(member.id),
                 settingsRepository.observeSettingsForMember(member.id),
-                rangeFlow,
+                combine(rangeFlow, excludeCheatMeals) { range, exclude -> range to exclude },
                 selectedRecordIdFlow,
                 timeContextFlow,
-            ) { allRecords, settings, range, selectedId, ctx ->
-                buildTrendsUiState(member, allRecords, settings, range, selectedId, ctx)
+            ) { allRecords, settings, (range, exclude), selectedId, ctx ->
+                buildTrendsUiState(member, allRecords, settings, range, selectedId, ctx, exclude)
             }
         }
         .stateIn(
@@ -98,6 +106,7 @@ class TrendsViewModel @Inject constructor(
         range: TrendRange,
         selectedId: Long?,
         ctx: TrendTimeContext,
+        exclude: Boolean,
     ): TrendsUiState {
         val visibleAll = allRecords.filter { it.measuredAt <= ctx.nowMillis }
         val startDate = ctx.today.minusDays((range.days - 1).toLong())
@@ -108,12 +117,17 @@ class TrendsViewModel @Inject constructor(
         val prevStartDate = startDate.minusDays(range.days.toLong())
         val prevStartMillis = prevStartDate.atStartOfDay(ctx.zoneId).toInstant().toEpochMilli()
 
-        val currentAsc = visibleAll
+        val original = visibleAll
             .filter { it.measuredAt >= startMillis && it.measuredAt < endExclusiveMillis }
             .sortedWith(compareBy<GlucoseRecord> { it.measuredAt }.thenBy { it.id })
 
+        fun List<GlucoseRecord>.forAnalysis() = if (exclude) filterNot { it.mealTag == MealTag.CHEAT_MEAL } else this
+        val currentAsc = original.forAnalysis()
+        val overall = if (exclude) calculateStats(
+            original, settings.fastingLower, settings.fastingUpper, settings.postMealLower, settings.postMealUpper,
+        ).tirPercent?.roundToInt() else null
         val prevRecords = visibleAll
-            .filter { it.measuredAt >= prevStartMillis && it.measuredAt < startMillis }
+            .filter { it.measuredAt >= prevStartMillis && it.measuredAt < startMillis }.forAnalysis()
 
         val points = currentAsc.map { buildTrendPoint(it, settings, ctx.today, ctx.zoneId) }
         val resolvedSelectedId = if (selectedId != null && points.any { it.id == selectedId }) {
@@ -125,6 +139,9 @@ class TrendsViewModel @Inject constructor(
         val (summary, periodRows) = buildPeriodAnalytics(currentAsc, prevRecords, settings)
 
         return TrendsUiState(
+            excludeCheatMeals = exclude,
+            excludedCount = original.size - currentAsc.size,
+            overallTir = overall,
             activeMember = activeMember,
             range = range,
             timeContext = ctx,

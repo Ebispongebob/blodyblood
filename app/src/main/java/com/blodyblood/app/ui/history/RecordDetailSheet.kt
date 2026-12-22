@@ -237,6 +237,7 @@ private fun SingleRecordDetailContent(
     DetailInfoRow(label = "测量时间", value = item.detailTimeText, palette = palette)
     DetailInfoRow(label = "测量时段", value = item.period.timeLabel, palette = palette)
     DetailInfoRow(label = "时段目标", value = item.targetRangeWithUnit, palette = palette)
+    item.mealTag?.let { DetailInfoRow(label = "餐食", value = it.label, palette = palette) }
     item.tags.forEach { (type, detail) ->
         DetailInfoRow(
             label = type.label,

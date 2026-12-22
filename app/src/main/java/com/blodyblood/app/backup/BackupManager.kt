@@ -97,6 +97,7 @@ class BackupManager @Inject constructor(
                     period = r.period,
                     measuredAt = r.measuredAt,
                     tagsJson = r.tagsJson,
+                    mealTag = r.mealTag,
                     note = r.note,
                     source = r.source,
                     createdAt = r.createdAt,

@@ -100,7 +100,7 @@ sealed interface ReminderNavEvent {
 }
 
 sealed interface ResolvedReminderDestination {
-    data class AddRecord(val period: Period?, val memberId: Long?) : ResolvedReminderDestination
+    data class AddRecord(val period: Period?, val memberId: Long?, val cheatMeal: Boolean = false) : ResolvedReminderDestination
     data class EditReminder(val reminderId: Long) : ResolvedReminderDestination
     data class RemindersListWithTip(val message: String) : ResolvedReminderDestination
 }
@@ -148,16 +148,18 @@ class ReminderNavViewModel @Inject constructor(
         }
         is ReminderNavEvent.OpenPostMealRecord -> {
             val current = postMealTimerRepository.currentState()
-            if (current.isActive && current.instanceId == event.timerInstanceId) {
+            if (current.isActive && current.instanceId == event.timerInstanceId &&
+                current.period == event.period && (event.memberId == null || event.memberId == current.memberId) &&
+                postMealTimerRepository.clear(expectedInstanceId = event.timerInstanceId)
+            ) {
                 val targetMemberId = current.memberId
                 val member = runCatching { familyMemberRepository.getById(targetMemberId) }.getOrNull()
                 ReminderNotificationHelper.cancelPostMealNotification(context)
-                postMealTimerRepository.clear(expectedInstanceId = event.timerInstanceId)
                 if (member == null) {
                     ResolvedReminderDestination.RemindersListWithTip("该次餐后提醒所属成员已不存在")
                 } else {
                     familyMemberRepository.switchActiveMember(member.id)
-                    ResolvedReminderDestination.AddRecord(event.period, member.id)
+                    ResolvedReminderDestination.AddRecord(event.period, member.id, current.cheatMeal)
                 }
             } else {
                 ResolvedReminderDestination.RemindersListWithTip("该次餐后提醒已处理或已失效")
