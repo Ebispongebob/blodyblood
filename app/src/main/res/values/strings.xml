@@ -1,4 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">控糖伙伴</string>
+    <string name="widget_quick_name">快速记录</string>
+    <string name="widget_quick_hint">点击添加血糖</string>
+    <string name="widget_quick_description">2×2 快速打开血糖记录页。</string>
+    <string name="widget_quick_accessibility">快速记录血糖，打开新增记录页</string>
+    <string name="widget_summary_name">血糖概览</string>
+    <string name="widget_summary_description">4×2 显示最近读数、测量时段和今日次数。默认隐藏健康数据。</string>
+    <string name="widget_summary_show_desc">显示血糖信息</string>
+    <string name="widget_summary_hide_desc">隐藏血糖信息</string>
+    <string name="widget_summary_mask">•••</string>
+    <string name="widget_summary_masked_measurement">日期时段已隐藏</string>
+    <string name="widget_summary_masked_count">今日已隐藏</string>
+    <string name="widget_summary_record">记录</string>
+    <string name="widget_summary_empty">暂无记录</string>
+    <string name="widget_summary_empty_hint">点击记录新增血糖</string>
+    <string name="widget_summary_unavailable">暂不可用</string>
+    <string name="widget_summary_count">今日 %1$d 次</string>
+    <string name="widget_summary_accessibility_hidden">血糖信息已隐藏，点击记录可新增一条血糖记录</string>
+    <string name="widget_summary_accessibility_visible">血糖概览，点击记录可新增一条血糖记录</string>
+    <string name="widget_timer_name">餐后计时</string>
+    <string name="widget_timer_description">2×2 餐后计时入口。显示到期时间，到期后打开对应成员的记录页。</string>
+    <string name="widget_timer_title">餐后计时</string>
+    <string name="widget_timer_start">开始计时</string>
+    <string name="widget_timer_start_hint">选择餐后</string>
+    <string name="widget_timer_due">时间到了</string>
+    <string name="widget_timer_due_hint">点击记录</string>
+    <string name="widget_timer_other_member">切换查看</string>
+    <string name="widget_timer_open_settings">打开设置</string>
+    <string name="widget_timer_unavailable">暂不可用</string>
+    <string name="widget_timer_accessibility">餐后计时，打开计时设置或记录到期测量</string>
 </resources>

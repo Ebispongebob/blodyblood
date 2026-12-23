@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.blodyblood.app.widget.WidgetRefresh
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ class ReminderSystemReceiver : BroadcastReceiver() {
             try {
                 ReminderChannels.ensureCreated(context)
                 scheduler.rescheduleAll()
+                WidgetRefresh.request(context)
             } finally {
                 pendingResult.finish()
             }

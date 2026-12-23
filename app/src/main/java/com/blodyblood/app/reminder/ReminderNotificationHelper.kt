@@ -10,6 +10,7 @@ import com.blodyblood.app.R
 import com.blodyblood.app.data.model.Period
 import com.blodyblood.app.data.model.Reminder
 import com.blodyblood.app.data.model.ReminderType
+import com.blodyblood.app.widget.InternalNavToken
 
 object ReminderNotificationHelper {
     const val EXTRA_NAV_ACTION = "com.blodyblood.app.extra.REMINDER_NAV_ACTION"
@@ -53,6 +54,7 @@ object ReminderNotificationHelper {
                 Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra(EXTRA_EVENT_TOKEN, token)
             putExtra(EXTRA_MEMBER_ID, reminder.memberId)
+            InternalNavToken.attach(context, this)
             when (reminder.type) {
                 ReminderType.GLUCOSE_TEST -> {
                     putExtra(EXTRA_NAV_ACTION, NAV_ADD_RECORD)
@@ -161,6 +163,7 @@ object ReminderNotificationHelper {
             putExtra(EXTRA_PERIOD, period.name)
             putExtra(EXTRA_TIMER_INSTANCE_ID, instanceId)
             putExtra(EXTRA_MEMBER_ID, memberId)
+            InternalNavToken.attach(context, this)
         }
 
         val contentIntent = PendingIntent.getActivity(

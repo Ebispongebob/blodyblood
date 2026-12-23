@@ -7,6 +7,8 @@ import com.blodyblood.app.data.local.BlodyDatabase
 import com.blodyblood.app.data.model.ReminderType
 import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.SettingsRepository
+import com.blodyblood.app.widget.WidgetDisclosureStore
+import com.blodyblood.app.widget.WidgetRefresh
 import com.blodyblood.app.domain.normalizeMemberName
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -256,6 +258,11 @@ class BackupManager @Inject constructor(
                     insertedRemindersCount = entities.size
                 }
             }
+        }
+
+        if (insertedRecordsCount > 0 || insertedMembersCount > 0) {
+            WidgetDisclosureStore.clearAll(context)
+            WidgetRefresh.request(context)
         }
 
         val updated = changedPlan

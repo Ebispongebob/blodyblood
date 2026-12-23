@@ -10,9 +10,16 @@ import com.blodyblood.app.data.repository.POST_MEAL_PERIODS
 import com.blodyblood.app.data.repository.PostMealTimerRepository
 import com.blodyblood.app.data.repository.ReminderRepository
 import com.blodyblood.app.reminder.ReminderNotificationHelper
+import com.blodyblood.app.widget.InternalNavToken
+import com.blodyblood.app.widget.WidgetNavAction
+import com.blodyblood.app.widget.WidgetNavigation
+import com.blodyblood.app.widget.WidgetTimerActionRouter
+import com.blodyblood.app.widget.WidgetTimerRouteDecision
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import android.os.SystemClock
+import java.util.UUID
 import javax.inject.Inject
 
 sealed interface ReminderNavEvent {
@@ -37,12 +44,30 @@ sealed interface ReminderNavEvent {
         val reminderId: Long,
     ) : ReminderNavEvent
 
+    data class OpenReminders(override val token: String) : ReminderNavEvent
+
+    data class OpenRecords(override val token: String) : ReminderNavEvent
+
+    data class OpenWidgetTimer(override val token: String) : ReminderNavEvent
+
     companion object {
-        fun fromIntent(intent: Intent?): ReminderNavEvent? {
+        fun fromIntent(intent: Intent?, context: Context): ReminderNavEvent? {
             if (intent == null) return null
             if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null
+            val widgetAction = WidgetNavAction.fromExtra(intent.getStringExtra(WidgetNavigation.EXTRA_ACTION))
+            if (widgetAction != null) {
+                if (!InternalNavToken.verify(context, intent)) return null
+                val token = "widget_${UUID.randomUUID()}_${SystemClock.elapsedRealtime()}"
+                return when (widgetAction) {
+                    WidgetNavAction.QUICK_RECORD -> OpenAddRecord(token, null, null, null)
+                    WidgetNavAction.OPEN_RECORDS -> OpenRecords(token)
+                    WidgetNavAction.OPEN_REMINDERS -> OpenReminders(token)
+                    WidgetNavAction.POST_MEAL_TIMER -> OpenWidgetTimer(token)
+                }
+            }
             val action = intent.getStringExtra(ReminderNotificationHelper.EXTRA_NAV_ACTION)
                 ?: return null
+            if (!InternalNavToken.verify(context, intent)) return null
             val token = intent.getStringExtra(ReminderNotificationHelper.EXTRA_EVENT_TOKEN)
                 ?.takeIf { it.isNotBlank() }
                 ?: return null
@@ -95,13 +120,22 @@ sealed interface ReminderNavEvent {
             intent.removeExtra(ReminderNotificationHelper.EXTRA_TIMER_INSTANCE_ID)
             intent.removeExtra(ReminderNotificationHelper.EXTRA_EVENT_TOKEN)
             intent.removeExtra(ReminderNotificationHelper.EXTRA_MEMBER_ID)
+            intent.removeExtra(WidgetNavigation.EXTRA_ACTION)
+            InternalNavToken.clear(intent)
         }
     }
 }
 
 sealed interface ResolvedReminderDestination {
-    data class AddRecord(val period: Period?, val memberId: Long?, val cheatMeal: Boolean = false) : ResolvedReminderDestination
+    data class AddRecord(
+        val period: Period?,
+        val memberId: Long?,
+        val cheatMeal: Boolean = false,
+        val timerInstanceId: Long? = null,
+    ) : ResolvedReminderDestination
     data class EditReminder(val reminderId: Long) : ResolvedReminderDestination
+    data object OpenReminders : ResolvedReminderDestination
+    data object OpenRecords : ResolvedReminderDestination
     data class RemindersListWithTip(val message: String) : ResolvedReminderDestination
 }
 
@@ -126,6 +160,37 @@ class ReminderNavViewModel @Inject constructor(
     }
 
     suspend fun resolve(event: ReminderNavEvent): ResolvedReminderDestination = when (event) {
+        is ReminderNavEvent.OpenReminders -> ResolvedReminderDestination.OpenReminders
+        is ReminderNavEvent.OpenRecords -> ResolvedReminderDestination.OpenRecords
+        is ReminderNavEvent.OpenWidgetTimer -> {
+            val timer = postMealTimerRepository.currentState()
+            val activeMember = familyMemberRepository.getActiveMember()
+            when (
+                val decision = WidgetTimerActionRouter.decide(
+                    timer = timer,
+                    activeMemberId = activeMember.id,
+                    nowWallMillis = System.currentTimeMillis(),
+                    nowElapsedRealtime = SystemClock.elapsedRealtime(),
+                    currentBootCount = postMealTimerRepository.currentBootCount(),
+                )
+            ) {
+                WidgetTimerRouteDecision.OpenReminders -> ResolvedReminderDestination.OpenReminders
+                is WidgetTimerRouteDecision.OpenDueRecord -> {
+                    val member = runCatching { familyMemberRepository.getById(decision.memberId) }.getOrNull()
+                    if (member == null) {
+                        ResolvedReminderDestination.RemindersListWithTip("该次餐后提醒所属成员已不存在")
+                    } else {
+                        // Do NOT clear timer here; AddRecordViewModel clears it only after the record is saved.
+                        ResolvedReminderDestination.AddRecord(
+                            period = decision.period,
+                            memberId = member.id,
+                            cheatMeal = decision.cheatMeal,
+                            timerInstanceId = decision.timerInstanceId,
+                        )
+                    }
+                }
+            }
+        }
         is ReminderNavEvent.OpenAddRecord -> {
             val resolvedMemberId = when {
                 event.reminderId != null -> {

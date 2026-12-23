@@ -20,8 +20,9 @@ object Routes {
     const val ADD_RECORD_PERIOD_ARG = "period"
     const val ADD_RECORD_MEMBER_ID_ARG = "memberId"
     const val ADD_RECORD_CHEAT_ARG = "cheatMeal"
+    const val ADD_RECORD_TIMER_INSTANCE_ARG = "timerInstanceId"
     const val ADD_RECORD =
-        "add_record?period={$ADD_RECORD_PERIOD_ARG}&memberId={$ADD_RECORD_MEMBER_ID_ARG}&cheatMeal={$ADD_RECORD_CHEAT_ARG}"
+        "add_record?period={$ADD_RECORD_PERIOD_ARG}&memberId={$ADD_RECORD_MEMBER_ID_ARG}&cheatMeal={$ADD_RECORD_CHEAT_ARG}&timerInstanceId={$ADD_RECORD_TIMER_INSTANCE_ARG}"
     const val CALENDAR = "calendar"
     const val REMINDERS = "reminders"
     const val REMINDER_CREATE = "reminder_create"
@@ -40,11 +41,19 @@ object Routes {
     const val BACKUP_PRIVACY = "backup_privacy"
     const val FAMILY_MEMBERS = "family_members"
 
-    fun addRecord(period: Period? = null, memberId: Long? = null, cheatMeal: Boolean = false): String {
+    fun addRecord(
+        period: Period? = null,
+        memberId: Long? = null,
+        cheatMeal: Boolean = false,
+        timerInstanceId: Long? = null,
+    ): String {
         val params = buildList {
             if (cheatMeal) add("$ADD_RECORD_CHEAT_ARG=true")
             if (period != null) add("$ADD_RECORD_PERIOD_ARG=${period.name}")
             if (memberId != null && memberId > 0L) add("$ADD_RECORD_MEMBER_ID_ARG=$memberId")
+            if (timerInstanceId != null && timerInstanceId > 0L) {
+                add("$ADD_RECORD_TIMER_INSTANCE_ARG=$timerInstanceId")
+            }
         }
         return if (params.isEmpty()) "add_record" else "add_record?${params.joinToString("&")}"
     }

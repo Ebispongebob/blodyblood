@@ -1,5 +1,6 @@
 package com.blodyblood.app.data.repository
 
+import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -9,6 +10,9 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.blodyblood.app.data.model.GlucoseUnit
 import com.blodyblood.app.domain.FamilyMemberLimits
+import com.blodyblood.app.widget.WidgetDisclosureStore
+import com.blodyblood.app.widget.WidgetRefresh
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -16,6 +20,7 @@ import javax.inject.Inject
 
 class SettingsRepositoryImpl @Inject constructor(
     private val dataStore: DataStore<Preferences>,
+    @ApplicationContext private val context: Context,
 ) : SettingsRepository {
 
     override val activeMemberId: Flow<Long> = dataStore.data.map { prefs ->
@@ -37,8 +42,16 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun getActiveMemberId(): Long = activeMemberId.first()
 
     override suspend fun setActiveMemberId(memberId: Long) {
+        var changed = false
         dataStore.edit { prefs ->
-            prefs[KEY_ACTIVE_MEMBER_ID] = memberId
+            if ((prefs[KEY_ACTIVE_MEMBER_ID] ?: FamilyMemberLimits.DEFAULT_MEMBER_ID) != memberId) {
+                prefs[KEY_ACTIVE_MEMBER_ID] = memberId
+                changed = true
+            }
+        }
+        if (changed) {
+            WidgetDisclosureStore.clearAll(context)
+            WidgetRefresh.request(context)
         }
     }
 
@@ -76,6 +89,7 @@ class SettingsRepositoryImpl @Inject constructor(
         dataStore.edit { prefs ->
             prefs[KEY_UNIT] = unit.name
         }
+        WidgetRefresh.request(context)
     }
 
     override suspend fun updateTargetsAndUnit(
@@ -94,6 +108,7 @@ class SettingsRepositoryImpl @Inject constructor(
             )
             prefs[KEY_UNIT] = unit.name
         }
+        WidgetRefresh.request(context)
     }
 
     override suspend fun updateTargetsAndUnitForMember(
@@ -105,6 +120,7 @@ class SettingsRepositoryImpl @Inject constructor(
             writeTargets(prefs, memberId, targets)
             prefs[KEY_UNIT] = unit.name
         }
+        WidgetRefresh.request(context)
     }
 
     override suspend fun applyMemberTargetsBatch(
@@ -119,6 +135,7 @@ class SettingsRepositoryImpl @Inject constructor(
                 prefs[KEY_UNIT] = unit.name
             }
         }
+        if (unit != null) WidgetRefresh.request(context)
     }
 
     override suspend fun clearTargetsForMember(memberId: Long) {

@@ -3,6 +3,8 @@ package com.blodyblood.app.data.repository
 import android.content.Context
 import android.os.SystemClock
 import android.provider.Settings
+import com.blodyblood.app.reminder.ReminderNotificationHelper
+import com.blodyblood.app.widget.WidgetRefresh
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -173,21 +175,25 @@ class PostMealTimerRepositoryImpl @Inject constructor(
                 bootCountAtStart = bootCount,
             )
         }
+        WidgetRefresh.request(context)
         return created
     }
 
     override suspend fun markDue(instanceId: Long, notified: Boolean): Boolean {
         var updated = false
+        var changed = false
         dataStore.edit { prefs ->
             val current = toState(prefs)
             if (current.instanceId != instanceId || current.status == PostMealTimerStatus.IDLE) {
                 return@edit
             }
             val alreadyNotified = current.dueNotified
+            changed = current.status != PostMealTimerStatus.DUE || (notified && !alreadyNotified)
             prefs[KEY_STATUS] = PostMealTimerStatus.DUE.name
             prefs[KEY_DUE_NOTIFIED] = alreadyNotified || notified
             updated = !alreadyNotified
         }
+        if (changed) WidgetRefresh.request(context)
         return updated
     }
 
@@ -210,6 +216,10 @@ class PostMealTimerRepositoryImpl @Inject constructor(
             prefs.remove(KEY_DUE_NOTIFIED)
             prefs.remove(KEY_BOOT_COUNT)
             cleared = true
+        }
+        if (cleared) {
+            ReminderNotificationHelper.cancelPostMealNotification(context)
+            WidgetRefresh.request(context)
         }
         return cleared
     }

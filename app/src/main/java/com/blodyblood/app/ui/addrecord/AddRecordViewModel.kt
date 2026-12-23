@@ -12,6 +12,7 @@ import com.blodyblood.app.data.model.RecordSource
 import com.blodyblood.app.data.model.RecordTagType
 import com.blodyblood.app.data.repository.FamilyMemberRepository
 import com.blodyblood.app.data.repository.GlucoseRepository
+import com.blodyblood.app.data.repository.PostMealTimerRepository
 import com.blodyblood.app.data.repository.SettingsRepository
 import com.blodyblood.app.data.repository.UserSettings
 import com.blodyblood.app.domain.FamilyMemberLimits
@@ -158,6 +159,7 @@ class AddRecordViewModel @Inject constructor(
     private val glucoseRepository: GlucoseRepository,
     private val settingsRepository: SettingsRepository,
     private val familyMemberRepository: FamilyMemberRepository,
+    private val postMealTimerRepository: PostMealTimerRepository,
 ) : ViewModel() {
 
     private val editRecordId: Long? = savedStateHandle.get<Long>(Routes.EDIT_RECORD_ARG)?.takeIf { it > 0L }
@@ -165,6 +167,8 @@ class AddRecordViewModel @Inject constructor(
     private val presetPeriod: Period? = savedStateHandle.get<String>(Routes.ADD_RECORD_PERIOD_ARG)
         ?.let { raw -> Period.entries.firstOrNull { it.name == raw } }
     private val lockedMemberId: Long? = savedStateHandle.get<Long>(Routes.ADD_RECORD_MEMBER_ID_ARG)
+        ?.takeIf { it > 0L }
+    private val pendingTimerInstanceId: Long? = savedStateHandle.get<Long>(Routes.ADD_RECORD_TIMER_INSTANCE_ARG)
         ?.takeIf { it > 0L }
 
     private val initialNow: Long = System.currentTimeMillis()
@@ -436,6 +440,17 @@ class AddRecordViewModel @Inject constructor(
                     glucoseRepository.update(record)
                 } else {
                     glucoseRepository.add(record)
+                    val timerInstanceId = pendingTimerInstanceId
+                    if (timerInstanceId != null) {
+                        // Clear only if this exact timer instance is still active; do not fail the saved record.
+                        try {
+                            postMealTimerRepository.clear(expectedInstanceId = timerInstanceId)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Keep saved result successful even if clearing stale timer state fails.
+                        }
+                    }
                 }
                 _uiState.update { it.copy(saving = false, saved = true) }
             } catch (e: CancellationException) {

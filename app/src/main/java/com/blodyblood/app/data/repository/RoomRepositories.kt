@@ -1,15 +1,19 @@
 package com.blodyblood.app.data.repository
 
+import android.content.Context
+import com.blodyblood.app.widget.WidgetRefresh
 import com.blodyblood.app.data.local.GlucoseRecordDao
 import com.blodyblood.app.data.local.ReminderDao
 import com.blodyblood.app.data.model.GlucoseRecord
 import com.blodyblood.app.data.model.Reminder
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 class GlucoseRepositoryImpl @Inject constructor(
     private val dao: GlucoseRecordDao,
+    @ApplicationContext private val context: Context,
 ) : GlucoseRepository {
     override fun observeAll(): Flow<List<GlucoseRecord>> = dao.observeAll()
     override fun observeByMember(memberId: Long): Flow<List<GlucoseRecord>> = dao.observeByMember(memberId)
@@ -24,10 +28,19 @@ class GlucoseRepositoryImpl @Inject constructor(
     override suspend fun countInRange(startMillis: Long, endMillis: Long): Int =
         dao.countInRange(startMillis, endMillis)
     override suspend fun countByMember(memberId: Long): Int = dao.countByMember(memberId)
-    override suspend fun add(record: GlucoseRecord): Long = dao.insert(record)
-    override suspend fun update(record: GlucoseRecord) = dao.update(record)
-    override suspend fun delete(record: GlucoseRecord) = dao.delete(record)
-    override suspend fun deleteById(id: Long) = dao.deleteById(id)
+    override suspend fun add(record: GlucoseRecord): Long = dao.insert(record).also { WidgetRefresh.request(context) }
+    override suspend fun update(record: GlucoseRecord) {
+        dao.update(record)
+        WidgetRefresh.request(context)
+    }
+    override suspend fun delete(record: GlucoseRecord) {
+        dao.delete(record)
+        WidgetRefresh.request(context)
+    }
+    override suspend fun deleteById(id: Long) {
+        dao.deleteById(id)
+        WidgetRefresh.request(context)
+    }
 }
 
 class ReminderRepositoryImpl @Inject constructor(

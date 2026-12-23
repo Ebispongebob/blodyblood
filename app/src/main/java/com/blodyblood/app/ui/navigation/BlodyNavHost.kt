@@ -143,7 +143,14 @@ fun BlodyApp(
         val destination = reminderNavViewModel.resolve(event)
         when (destination) {
             is ResolvedReminderDestination.AddRecord -> {
-                navController.navigate(Routes.addRecord(destination.period, destination.memberId, destination.cheatMeal)) {
+                navController.navigate(
+                    Routes.addRecord(
+                        period = destination.period,
+                        memberId = destination.memberId,
+                        cheatMeal = destination.cheatMeal,
+                        timerInstanceId = destination.timerInstanceId,
+                    ),
+                ) {
                     launchSingleTop = true
                 }
             }
@@ -151,6 +158,12 @@ fun BlodyApp(
                 navController.navigate(Routes.reminderEdit(destination.reminderId)) {
                     launchSingleTop = true
                 }
+            }
+            ResolvedReminderDestination.OpenReminders -> {
+                navController.navigate(Routes.REMINDERS) { launchSingleTop = true }
+            }
+            ResolvedReminderDestination.OpenRecords -> {
+                navController.navigate(Routes.RECORDS) { launchSingleTop = true }
             }
             is ResolvedReminderDestination.RemindersListWithTip -> {
                 navController.navigate(Routes.REMINDERS) { launchSingleTop = true }
@@ -370,6 +383,10 @@ fun BlodyApp(
                         defaultValue = null
                     },
                     navArgument(Routes.ADD_RECORD_MEMBER_ID_ARG) {
+                        type = NavType.LongType
+                        defaultValue = -1L
+                    },
+                    navArgument(Routes.ADD_RECORD_TIMER_INSTANCE_ARG) {
                         type = NavType.LongType
                         defaultValue = -1L
                     },

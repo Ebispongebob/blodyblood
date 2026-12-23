@@ -1,0 +1,10 @@
+<resources>
+    <color name="widget_surface">#FF181C26</color>
+    <color name="widget_surface_border">#FF262C3D</color>
+    <color name="widget_text">#FFF8FAFC</color>
+    <color name="widget_text_secondary">#FF94A3B8</color>
+    <color name="widget_primary">#FF6C63FF</color>
+    <color name="widget_primary_container">#FF23204A</color>
+    <color name="widget_coral">#FFFF7E5F</color>
+    <color name="widget_coral_container">#FF38211E</color>
+</resources>

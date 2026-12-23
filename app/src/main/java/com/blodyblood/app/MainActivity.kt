@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun dispatchNotificationIntent(intent: Intent?) {
-        val parsed = ReminderNavEvent.fromIntent(intent) ?: return
+        val parsed = ReminderNavEvent.fromIntent(intent, applicationContext) ?: return
         ReminderNavEvent.clearExtras(intent)
         pendingNavEvent.value = parsed
     }
