@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720" fill="none">
+  <defs>
+    <linearGradient id="sky" x2=".9" y2="1">
+      <stop stop-color="#ECEBFF"/><stop offset="1" stop-color="#D8D5FF"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0" x2="1" y1=".4" y2=".6">
+      <stop stop-color="#5B52F0"/><stop offset=".48" stop-color="#8D84FF"/>
+      <stop offset=".8" stop-color="#FF9984"/><stop offset="1" stop-color="#FF7052"/>
+    </linearGradient>
+  </defs>
+  <circle cx="360" cy="360" r="322" fill="url(#sky)"/>
+  <g transform="rotate(-22 360 360)">
+    <ellipse cx="360" cy="360" rx="376" ry="162" stroke="#fff" stroke-width="3"/>
+    <path d="M360 360C222 142 42 169 42 360S222 578 360 360 678 142 678 360 498 578 360 360Z" stroke="url(#ribbon)" stroke-width="55"/>
+    <circle cx="107" cy="240" r="13" fill="#FF7052" stroke="#fff" stroke-width="5"/>
+    <circle cx="613" cy="480" r="13" fill="#5B52F0" stroke="#fff" stroke-width="5"/>
+  </g>
+</svg>

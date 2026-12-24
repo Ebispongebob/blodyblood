@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>控糖伙伴 · 安卓血糖记录应用</title>
+<meta name="description" content="控糖伙伴 v1.6.0：记录每次血糖测量、餐食归因与放纵餐标签，查看趋势并添加三款小米风格桌面小组件，支持家庭成员管理与本地加密备份。">
+<link rel="icon" type="image/png" href="assets/logo.png">
+<link rel="apple-touch-icon" href="assets/logo.png">
+<link rel="stylesheet" href="assets/font.css">
+<link rel="stylesheet" href="site.css">
+<script defer src="demo.js"></script>
+</head>
+<body id="top">
+<header class="wrap">
+<a class="brand" href="#top"><span><img src="assets/logo.png" alt="控糖伙伴图标"></span>控糖伙伴</a>
+<nav aria-label="主导航"><a href="#demo">记录体验</a><a href="#trends">功能介绍</a><a href="#widgets">桌面组件</a><a href="#changelog">更新记录</a><a href="#faq">常见问题</a></nav>
+<a class="small" href="#install">下载安装</a>
+</header>
+<main>
+<section class="hero wrap">
+<div>
+<p class="version-badge"><span>v1.6.0 正式版</span> · 新增三款桌面小组件</p>
+<h1>记下血糖，<br>轻松看懂<span>每天的变化</span></h1>
+<p>用控糖伙伴记下每次测量的数值、时段和饮食情况，回看血糖趋势，也能在桌面直接记录与管理餐后计时。</p>
+<div class="actions">
+<a class="button ts-button" href="https://apk.gaminghot.site/releases/v1.6.0/blodyblood-1.6.0.apk" rel="noopener"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>安卓下载 v1.6.0</a>
+<a class="button outline" href="#demo">试记一笔</a>
+</div>
+<p class="hero-note">阿里云香港高速直链 · 支持直接覆盖升级 · <a href="#install">校验与备用下载</a></p>
+</div>
+<figure><img src="assets/1.png" alt="控糖伙伴首页界面截图，展示一笔早餐后示例记录和今日统计"></figure>
+</section>
+
+<section class="lavender" id="demo"><div class="wrap split">
+<div><h2>试记一笔血糖</h2><p id="instruction" aria-live="polite">选一个示例值，确认测量时段，再点「保存记录」。</p>
+<small>网页演示仅使用预设示例。不会上传或保留记录，刷新即清空。</small></div>
+<div class="pad">
+<form autocomplete="off">
+<fieldset><legend>示例血糖值（mmol/L）</legend>
+<label><input type="radio" name="value" value="5.6">5.6</label>
+<label><input type="radio" name="value" value="6.8" checked>6.8</label>
+<label><input type="radio" name="value" value="7.2">7.2</label>
+</fieldset>
+<fieldset><legend>测量时段</legend>
+<label><input type="radio" name="period" value="空腹">空腹</label>
+<label><input type="radio" name="period" value="早餐后" checked>早餐后</label>
+<label><input type="radio" name="period" value="午餐前">午餐前</label>
+</fieldset>
+<button>保存记录</button>
+</form>
+<div id="result" hidden><h3>已保存一条示例记录</h3><button id="review">回看记录</button><p id="saved" tabindex="-1" hidden></p><button class="outline" id="again">再试一次</button></div>
+</div></div></section>
+
+<section class="wrap split feature history" id="history">
+<div><h2>怎么找回那笔记录？</h2><p>打开「记录」，按时段、放纵餐标签或关键词搜索，就能找到对应的记录。记得是哪一天，也可以直接打开日历按日期查找。</p><p class="sub-note">记录时可选择家常餐、聚餐外食、放纵餐或加餐，帮助区分不同饮食场景。</p></div>
+<img src="assets/4.png" alt="历史记录页的日历、搜索、筛选和早餐后记录" loading="lazy"></section>
+
+<section class="deep" id="trends"><div class="wrap trend"><h2><span>看一周的</span><span>血糖变化</span></h2><div><p>在「趋势」里选择 7 天、14 天、30 天或 90 天。点选图上的记录，就能查看当天的测量时间和数值；也可以临时排除放纵餐，对比平均血糖、标准差和达标率变化。</p><small>图中只有一次示例测量。连续记录后，再对照不同日期的读数；排除筛选不会删除原始记录。</small></div>
+<img src="assets/3.png" alt="趋势分析的四个周期和选中读数，示例只有一个数据点" loading="lazy"></div></section>
+
+<section class="wrap split feature" id="timer">
+<div><h2>下一次早餐，<br>从第一口开始计时</h2><p>在「测量与用药提醒」里开启餐后 1 小时或 2 小时倒计时；吃大餐时可顺手勾选放纵餐，点开到期提醒就会自动带入录入页。</p><small>日常测量和用药也可以按星期重复提醒。手机需要开启通知权限，才能收到到点通知。</small></div>
+<img src="assets/5.png" alt="餐后计时器和通知权限提示" loading="lazy"></section>
+
+<section class="lavender" id="widgets"><div class="wrap widgets-wrap">
+<div class="section-head">
+<span class="tag-pill">v1.6.0 新增</span>
+<h2>三款桌面小组件，抬手就看</h2>
+<p>适配小米桌面风格大圆角，支持日夜模式与 2.0x 大字体显示，常用操作无需层层打开应用。</p>
+</div>
+<div class="widget-grid">
+<article class="widget-card">
+<div class="widget-mock widget-2x2 widget-quick" aria-hidden="true">
+<span class="mock-label">快速记录</span>
+<span class="mock-plus">+</span>
+<span class="mock-foot">一键录入血糖</span>
+</div>
+<h3>快速记录 2×2</h3>
+<p>桌面点击即直达血糖录入页，测完立刻记，省去翻找应用。</p>
+</article>
+
+<article class="widget-card">
+<div class="widget-mock widget-4x2 widget-overview">
+<div class="mock-row">
+<span class="mock-label">血糖概览</span>
+<button type="button" class="eye-toggle" id="widget-eye" aria-pressed="false" aria-label="切换预览血糖数值显隐" title="切换显隐">
+<svg class="icon-eye-off" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19"/><path d="M1 1l22 22"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/></svg>
+<svg class="icon-eye-on" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>
+</button>
+</div>
+<div class="mock-metric"><strong id="widget-glucose" data-masked="true">•••</strong><span>mmol/L</span></div>
+<span class="mock-foot" id="widget-caption">默认隐私遮蔽 · 点击眼睛切换</span>
+</div>
+<h3>血糖概览 4×2</h3>
+<p>默认隐私遮蔽血糖数值，轻点右上角眼睛图标即可按需切换显隐。</p>
+</article>
+
+<article class="widget-card">
+<div class="widget-mock widget-2x2 widget-timer" aria-hidden="true">
+<span class="mock-label">餐后计时</span>
+<strong class="mock-clock">01:28</strong>
+<span class="mock-foot">餐后 2h 进行中</span>
+</div>
+<h3>餐后计时 2×2</h3>
+<p>在桌面直接查看剩余时间并管理餐后计时状态，不必反复切进应用。</p>
+</article>
+</div>
+</div></section>
+
+<section class="wrap split feature family" id="family">
+<div><h2>共用一台手机，<br>家人的记录分开看</h2><p>从「我的」进入「家庭成员管理」，添加家人。帮家人记录前，先点头像切换成员，确认页面上的名字。</p><p>每位成员都有自己的血糖记录和提醒。一次只能开启一个餐后计时。</p></div>
+<img src="assets/6.png" alt="个人中心的导出复诊报告、提醒、家庭成员管理和数据备份入口" loading="lazy"></section>
+
+<section class="lavender" id="changelog"><div class="wrap changelog-wrap">
+<div class="section-head">
+<h2>更新记录</h2>
+<p>持续迭代日常记录体验，保留历次功能演进脉络。</p>
+</div>
+<div class="changelog-list">
+<article class="changelog-item is-current">
+<div class="changelog-meta">
+<strong>v1.6.0</strong>
+<span class="status-tag">当前正式版</span>
+<time datetime="2026-12-23">2026-12-23</time>
+</div>
+<ul>
+<li>新增 <strong>快速记录 2x2</strong> 桌面小组件，一键直达血糖录入页。</li>
+<li>新增 <strong>血糖概览 4x2</strong> 桌面小组件，默认隐私遮蔽血糖数值，点击眼睛图标可切换显隐。</li>
+<li>新增 <strong>餐后计时 2x2</strong> 桌面小组件，在桌面直接查看和管理餐后计时状态。</li>
+<li>三款组件均适配小米桌面风格大圆角，支持日夜模式与 2.0x 大字体显示。</li>
+</ul>
+</article>
+
+<article class="changelog-item">
+<div class="changelog-meta">
+<strong>v1.5.0</strong>
+<time datetime="2026-12-22">2026-12-22</time>
+</div>
+<ul>
+<li>新增放纵餐与餐食归因标签：记录时可选家常餐、聚餐外食、放纵餐或加餐，旧记录保持原样。</li>
+<li>开启餐后 1 小时或 2 小时计时时可勾选放纵餐，点击到期提醒自动带入录入页。</li>
+<li>历史记录支持筛选放纵餐；趋势页可临时排除这些记录查看平均血糖、标准差和达标率变化，不删除原始数据。</li>
+<li>PDF 与 Excel 复诊报告仍保留全部读数；开启「包含备注和关联事件」后将「放纵餐」显示为「特殊餐食」。</li>
+<li>修复设备重启后调整系统时间可能导致餐后倒计时延长的问题。</li>
+</ul>
+</article>
+</div>
+</div></section>
+
+<section class="wrap split faq" id="faq"><h2>使用与隐私</h2><div>
+<details open><summary>血糖记录存在哪里？</summary><p>应用将记录保存在本机。换手机前，在「我的」中打开「数据备份与隐私」，创建加密备份，妥善保存文件和密码。忘记密码就无法恢复。</p></details>
+<details><summary>老版本可以直接升级吗？</summary><p>可以。下载新版安装包直接覆盖安装即可保留本机全部记录；应用也支持在「我的 → 检查更新」中自动检查并升级至最新正式版。</p></details>
+<details><summary>可以带着记录去复诊吗？</summary><p>可以。在「我的」中选择「导出复诊报告」，生成 PDF 或 Excel 文件。报告包含个人信息，请谨慎分享。恢复数据需要另存的加密备份。</p></details>
+<details><summary>测量时能添加备注或饮食标签吗？</summary><p>可以。在记录页面可选择家常餐、聚餐外食、放纵餐或加餐，并添加备注（例如“早餐吃了燕麦”），之后可以在历史记录中筛选或搜索。</p></details>
+<details><summary>网页试记的内容会进入应用吗？</summary><p>不会。网页只在当前页面显示你选择的示例，安装应用后请重新记录实际测量值。</p></details>
+</div></section>
+
+<section id="install"><div class="wrap split install-grid">
+<div>
+<span class="tag-pill">Android 8.0 及以上 · 直接覆盖升级</span>
+<h2>把控糖伙伴装进手机</h2>
+<p>当前最新正式版为 <strong>v1.6.0</strong>。推荐使用阿里云香港高速直链下载，支持直接覆盖升级与应用内自动检查更新。</p>
+<div class="actions install-actions">
+<a class="button ts-button" href="https://apk.gaminghot.site/releases/v1.6.0/blodyblood-1.6.0.apk" rel="noopener"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>主下载 · 阿里云香港 OSS</a>
+</div>
+<p class="backup-links">备用下载（GitHub Release）：<a href="https://github.com/Ebispongebob/blodyblood/releases/tag/v1.6.0" rel="noopener">发布页</a> · <a href="https://github.com/Ebispongebob/blodyblood/releases/download/v1.6.0/blodyblood-1.6.0.apk" rel="noopener">APK 直链</a></p>
+</div>
+<div class="install-side">
+<div class="download-meta" aria-label="安装包校验信息">
+<div><span>版本</span><strong>1.6.0</strong></div>
+<div><span>安装包</span><code>blodyblood-1.6.0.apk</code></div>
+<div><span>文件大小</span><span>12.5 MB（13,136,671 字节）</span></div>
+<div class="hash-row"><span>SHA-256</span><code class="hash-line">d9b8e15ff46eea5f2ae39811b9e21a706a5ceed525d1612054968c8e0c79a6a8</code></div>
+</div>
+<ol>
+<li>点击主下载按钮获取 APK，若网络受限可使用 GitHub 备用下载。</li>
+<li>下载完成后打开安装包，核对应用名称为「控糖伙伴」并按系统提示安装。</li>
+<li>老用户直接覆盖安装即可保留全部记录，后续也可在应用内自动检查更新。</li>
+</ol>
+</div>
+</div></section>
+</main>
+<footer class="wrap"><span>控糖伙伴仅供个人日常血糖记录与趋势参考，不构成医疗诊断或用药建议。当前正式版 v1.6.0，界面截图使用示例数据。</span><a href="#top">回到顶部</a></footer>
+</body></html>
