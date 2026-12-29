@@ -54,6 +54,7 @@ data class AddRecordUiState(
     val unit: GlucoseUnit = GlucoseUnit.MMOL,
     val settings: UserSettings = UserSettings(),
     val period: Period,
+    val autoSelectPeriod: Boolean = !isEditMode,
     val measuredAtMillis: Long,
     val note: String = "",
     val mealTag: MealTag? = null,
@@ -62,6 +63,14 @@ data class AddRecordUiState(
     val saved: Boolean = false,
     val errorMessage: String? = null,
 ) {
+    internal fun withMeasuredAt(millis: Long): AddRecordUiState = copy(
+        measuredAtMillis = millis,
+        period = if (autoSelectPeriod) preselectPeriodAt(millis) else period,
+    )
+
+    internal fun withSelectedPeriod(selected: Period): AddRecordUiState =
+        copy(period = selected, autoSelectPeriod = false)
+
     val inputValue: Double?
         get() = input.takeIf { it.isNotEmpty() && !it.endsWith(".") }?.toDoubleOrNull()
 
@@ -150,6 +159,11 @@ data class AddRecordUiState(
     }
 }
 
+private fun preselectPeriodAt(millis: Long): Period {
+    val local = Calendar.getInstance().apply { timeInMillis = millis }
+    return preselectPeriod(local.get(Calendar.HOUR_OF_DAY), local.get(Calendar.MINUTE))
+}
+
 private fun normalizeTagMap(tags: Map<RecordTagType, String>): Map<RecordTagType, String> =
     tags.mapValues { (_, detail) -> detail.trim() }
 
@@ -165,28 +179,22 @@ class AddRecordViewModel @Inject constructor(
     private val editRecordId: Long? = savedStateHandle.get<Long>(Routes.EDIT_RECORD_ARG)?.takeIf { it > 0L }
     private val isEditMode: Boolean = editRecordId != null
     private val presetPeriod: Period? = savedStateHandle.get<String>(Routes.ADD_RECORD_PERIOD_ARG)
-        ?.let { raw -> Period.entries.firstOrNull { it.name == raw } }
+        ?.let { Period.fromId(it) }
     private val lockedMemberId: Long? = savedStateHandle.get<Long>(Routes.ADD_RECORD_MEMBER_ID_ARG)
         ?.takeIf { it > 0L }
     private val pendingTimerInstanceId: Long? = savedStateHandle.get<Long>(Routes.ADD_RECORD_TIMER_INSTANCE_ARG)
         ?.takeIf { it > 0L }
 
     private val initialNow: Long = System.currentTimeMillis()
-    private val initialCalendar = Calendar.getInstance().apply { timeInMillis = initialNow }
-    private val defaultPeriod = if (!isEditMode && presetPeriod != null) {
-        presetPeriod
-    } else {
-        preselectPeriod(
-            initialCalendar.get(Calendar.HOUR_OF_DAY),
-            initialCalendar.get(Calendar.MINUTE),
-        )
-    }
+    private val defaultPeriod = presetPeriod ?: preselectPeriodAt(initialNow)
 
     private val _uiState = MutableStateFlow(
         AddRecordUiState(
             isEditMode = isEditMode,
             loading = true,
             period = defaultPeriod,
+            // 编辑、提醒带入和手动选择的时段均不随补录时间改变。
+            autoSelectPeriod = !isEditMode && presetPeriod == null,
             measuredAtMillis = initialNow,
             initialPeriod = defaultPeriod,
             initialMeasuredAtMillis = initialNow,
@@ -342,13 +350,13 @@ class AddRecordViewModel @Inject constructor(
 
     fun onPeriodSelected(period: Period) {
         _uiState.update { state ->
-            if (!state.isInteractive) state else state.copy(period = period)
+            if (!state.isInteractive) state else state.withSelectedPeriod(period)
         }
     }
 
     fun onMeasuredAtChange(millis: Long) {
         _uiState.update { state ->
-            if (!state.isInteractive) state else state.copy(measuredAtMillis = millis)
+            if (!state.isInteractive) state else state.withMeasuredAt(millis)
         }
     }
 

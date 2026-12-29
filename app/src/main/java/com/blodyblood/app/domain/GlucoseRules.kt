@@ -171,12 +171,12 @@ fun preselectPeriod(hour: Int, minute: Int): Period {
     val minutesOfDay = hour * 60 + minute
     return when (minutesOfDay) {
         in 5 * 60 until 8 * 60 + 30 -> Period.FASTING
-        in 8 * 60 + 30 until 11 * 60 -> Period.AFTER_BREAKFAST
-        in 11 * 60 until 12 * 60 + 30 -> Period.BEFORE_LUNCH
-        in 12 * 60 + 30 until 16 * 60 -> Period.AFTER_LUNCH
-        in 16 * 60 until 18 * 60 + 30 -> Period.BEFORE_DINNER
-        in 18 * 60 + 30 until 21 * 60 -> Period.AFTER_DINNER
-        in 21 * 60 until 24 * 60 -> Period.BEDTIME
+        in 8 * 60 + 30 until 12 * 60 -> Period.AFTER_BREAKFAST
+        in 12 * 60 until 15 * 60 -> Period.AFTER_LUNCH
+        in 15 * 60 until 18 * 60 + 30 -> Period.AFTERNOON_SNACK
+        in 18 * 60 + 30 until 20 * 60 + 30 -> Period.AFTER_DINNER
+        in 20 * 60 + 30 until 22 * 60 -> Period.EVENING_SNACK
+        in 22 * 60 until 24 * 60 -> Period.BEDTIME
         else -> Period.DAWN
     }
 }

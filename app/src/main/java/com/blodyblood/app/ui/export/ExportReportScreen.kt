@@ -807,7 +807,7 @@ private fun ConfigContent(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = if (state.format == ExportFormat.PDF) {
-                    "含指标汇总、趋势图和七点血糖表，适合打印。"
+                    "含指标汇总、趋势图和分时段血糖表，适合打印。"
                 } else {
                     "含指标汇总和逐条测量明细，可在 Excel 中筛选。"
                 },
@@ -1125,7 +1125,7 @@ private fun ExcelSnapshotPreviewSection(
             val v = mean.formattedAvg?.let { "$it ${snapshot.unit.symbol}" } ?: "无记录"
             "${mean.label} $v"
         }
-        SummaryKeyValueRow("时段均值", periodSummary, palette)
+        SummaryKeyValueRow("时段均值（餐后含加餐）", periodSummary, palette)
 
         Spacer(Modifier.height(6.dp))
         Text(

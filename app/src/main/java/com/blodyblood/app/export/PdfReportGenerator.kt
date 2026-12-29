@@ -12,7 +12,6 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import com.blodyblood.app.data.model.GlucoseUnit
-import com.blodyblood.app.data.model.Period
 import com.blodyblood.app.domain.GlucoseStatus
 import com.blodyblood.app.domain.formatGlucose
 import java.io.File
@@ -49,16 +48,6 @@ object PdfReportGenerator {
     private val COLOR_CRITICAL = Color.parseColor("#B23137")
     private val COLOR_LOW = Color.parseColor("#205C9D")
 
-    private val SEVEN_POINT_PERIODS = listOf(
-        Period.FASTING,
-        Period.AFTER_BREAKFAST,
-        Period.BEFORE_LUNCH,
-        Period.AFTER_LUNCH,
-        Period.BEFORE_DINNER,
-        Period.AFTER_DINNER,
-        Period.BEDTIME,
-    )
-
     fun generate(snapshot: ExportReportSnapshot, outputFile: File) {
         outputFile.parentFile?.mkdirs()
 
@@ -90,11 +79,11 @@ object PdfReportGenerator {
         val crossYear = snapshot.startDate.year != snapshot.endDate.year
         val sevenPointDates = resolveSevenPointDates(snapshot)
         val byDateAndPeriod = snapshot.recordsAsc
-            .filter { it.period != Period.DAWN }
+            .filter { it.period in reportTablePeriods }
             .groupBy { it.localDate to it.period }
 
         val sevenColWidths = buildSevenPointColumnWidths(crossYear)
-        val sevenHeaders = listOf("日期") + SEVEN_POINT_PERIODS.map { it.timeLabel }
+        val sevenHeaders = listOf("日期") + reportTablePeriods.map { it.timeLabel }
 
         val sectionTitleHeight = 24f
         val headerRowHeight = 22f
@@ -102,7 +91,7 @@ object PdfReportGenerator {
         cursorY = drawSectionTitle(
             ops = currentOps,
             y = cursorY,
-            title = "七点血糖表 · ${snapshot.unit.symbol}",
+            title = "分时段血糖表 · ${snapshot.unit.symbol}",
             subtitle = "同日同时段多次测量按时间顺序换行展示",
         )
         cursorY = drawTableHeader(currentOps, cursorY, sevenHeaders, sevenColWidths, headerRowHeight)
@@ -114,7 +103,7 @@ object PdfReportGenerator {
             val emptyY = cursorY
             currentOps.add { canvas ->
                 val p = createTextPaint(9f, COLOR_SECONDARY, bold = false)
-                canvas.drawText("本周期无七点时段记录（请见下方凌晨补充表）。", MARGIN_H + 4f, emptyY + 14f, p)
+                canvas.drawText("本周期记录均列在下方补充表中。", MARGIN_H + 4f, emptyY + 14f, p)
             }
             cursorY += 22f
         } else {
@@ -124,7 +113,7 @@ object PdfReportGenerator {
                 } else {
                     date.format(ExportDateFormats.SLASH_MD)
                 }
-                val cellLines = SEVEN_POINT_PERIODS.map { period ->
+                val cellLines = reportTablePeriods.map { period ->
                     val list = byDateAndPeriod[date to period].orEmpty()
                     if (list.isEmpty()) {
                         listOf("—" to COLOR_SECONDARY)
@@ -145,7 +134,7 @@ object PdfReportGenerator {
                     cursorY = drawSectionTitle(
                         ops = currentOps,
                         y = cursorY,
-                        title = "七点血糖表（续） · ${snapshot.unit.symbol}",
+                        title = "分时段血糖表（续） · ${snapshot.unit.symbol}",
                         subtitle = null,
                     )
                     cursorY = drawTableHeader(currentOps, cursorY, sevenHeaders, sevenColWidths, headerRowHeight)
@@ -177,58 +166,33 @@ object PdfReportGenerator {
         }
         cursorY += 12f
 
-        if (snapshot.dawnRecordsAsc.isNotEmpty()) {
-            val dawnHeaders = listOf("日期", "时间", "血糖 (${snapshot.unit.symbol})", "状态")
-            val dawnWidths = floatArrayOf(
-                CONTENT_WIDTH * 0.28f,
-                CONTENT_WIDTH * 0.20f,
-                CONTENT_WIDTH * 0.26f,
-                CONTENT_WIDTH * 0.26f,
-            )
+        val measurementHeaders = listOf("日期", "时间", "时段", "血糖 (${snapshot.unit.symbol})", "状态")
+        val measurementWidths = floatArrayOf(
+            CONTENT_WIDTH * 0.24f,
+            CONTENT_WIDTH * 0.16f,
+            CONTENT_WIDTH * 0.20f,
+            CONTENT_WIDTH * 0.22f,
+            CONTENT_WIDTH * 0.18f,
+        )
+        if (snapshot.supplementalRecordsAsc.isNotEmpty()) {
             ensureSpace(sectionTitleHeight + headerRowHeight + 22f)
             cursorY = drawSectionTitle(
                 ops = currentOps,
                 y = cursorY,
-                title = "凌晨测量补充表",
-                subtitle = "凌晨记录已计入趋势图与指标汇总",
+                title = "测量补充表",
+                subtitle = "凌晨及历史餐前记录已计入趋势图与指标汇总",
             )
-            cursorY = drawTableHeader(currentOps, cursorY, dawnHeaders, dawnWidths, headerRowHeight)
+            cursorY = drawTableHeader(currentOps, cursorY, measurementHeaders, measurementWidths, headerRowHeight)
 
-            for (item in snapshot.dawnRecordsAsc) {
+            for (item in snapshot.supplementalRecordsAsc) {
                 val rowHeight = 20f
                 ensureSpace(rowHeight) {
-                    cursorY = drawSectionTitle(currentOps, cursorY, "凌晨测量补充表（续）", null)
-                    cursorY = drawTableHeader(currentOps, cursorY, dawnHeaders, dawnWidths, headerRowHeight)
+                    cursorY = drawSectionTitle(currentOps, cursorY, "测量补充表（续）", null)
+                    cursorY = drawTableHeader(currentOps, cursorY, measurementHeaders, measurementWidths, headerRowHeight)
                 }
                 val rowY = cursorY
                 currentOps.add { canvas ->
-                    var x = MARGIN_H
-                    drawCenteredSingleLine(canvas, item.dateText, x, rowY, dawnWidths[0], rowHeight, datePaint)
-                    x += dawnWidths[0]
-                    drawCenteredSingleLine(canvas, item.timeText, x, rowY, dawnWidths[1], rowHeight, datePaint)
-                    x += dawnWidths[1]
-                    val valPaint = createTextPaint(8.5f, statusColor(item.status), bold = true)
-                    drawCenteredSingleLine(
-                        canvas,
-                        "${item.formattedValue} ${statusSymbol(item.status)}",
-                        x,
-                        rowY,
-                        dawnWidths[2],
-                        rowHeight,
-                        valPaint,
-                    )
-                    x += dawnWidths[2]
-                    val stPaint = createTextPaint(8.5f, statusColor(item.status), bold = false)
-                    drawCenteredSingleLine(
-                        canvas,
-                        "${statusSymbol(item.status)} ${item.status.label}",
-                        x,
-                        rowY,
-                        dawnWidths[3],
-                        rowHeight,
-                        stPaint,
-                    )
-                    drawHorizontalRule(canvas, rowY + rowHeight)
+                    drawDetailRowCells(canvas, item, rowY, rowHeight, measurementWidths, null, 0, 1)
                 }
                 cursorY += rowHeight
             }
@@ -238,9 +202,9 @@ object PdfReportGenerator {
         val hasMultiInSameCell = byDateAndPeriod.values.any { it.size > 1 }
         if (snapshot.includeNotesAndTags || hasMultiInSameCell) {
             val detailHeaders = if (snapshot.includeNotesAndTags) {
-                listOf("日期", "时间", "时段", "血糖 (${snapshot.unit.symbol})", "状态", "关联事件与备注")
+                measurementHeaders + "关联事件与备注"
             } else {
-                listOf("日期", "时间", "时段", "血糖 (${snapshot.unit.symbol})", "状态")
+                measurementHeaders
             }
             val detailWidths = if (snapshot.includeNotesAndTags) {
                 floatArrayOf(
@@ -252,13 +216,7 @@ object PdfReportGenerator {
                     CONTENT_WIDTH * 0.42f,
                 )
             } else {
-                floatArrayOf(
-                    CONTENT_WIDTH * 0.24f,
-                    CONTENT_WIDTH * 0.16f,
-                    CONTENT_WIDTH * 0.20f,
-                    CONTENT_WIDTH * 0.22f,
-                    CONTENT_WIDTH * 0.18f,
-                )
+                measurementWidths
             }
             val detailTitle = if (snapshot.includeNotesAndTags) {
                 "逐条测量与备注附表"
@@ -434,7 +392,7 @@ object PdfReportGenerator {
             canvas.drawText("${snapshot.formattedRange} ${snapshot.unit.symbol}", padX, row2ValY, smallValPaint)
             canvas.drawText("总体标准差 SD ${snapshot.formattedStdDev} ${snapshot.unit.symbol}", padX, row2SubY, subPaint)
 
-            canvas.drawText("时段均值（空腹 / 三餐后合计 / 睡前）", col2X, row2LabelY, labelPaint)
+            canvas.drawText("时段均值（空腹 / 餐后含加餐 / 睡前）", col2X, row2LabelY, labelPaint)
             val meansLine = snapshot.periodMeans.joinToString("   ") { mean ->
                 val avgStr = mean.formattedAvg?.let { "$it${statusSymbol(mean.status!!)}" } ?: "无记录"
                 "${mean.label} $avgStr"
@@ -801,7 +759,7 @@ object PdfReportGenerator {
 
     private fun resolveSevenPointDates(snapshot: ExportReportSnapshot): List<LocalDate> {
         val recordedDates = snapshot.recordsAsc
-            .filter { it.period != Period.DAWN }
+            .filter { it.period in reportTablePeriods }
             .map { it.localDate }
             .distinct()
             .sorted()
@@ -814,8 +772,8 @@ object PdfReportGenerator {
 
     private fun buildSevenPointColumnWidths(crossYear: Boolean): FloatArray {
         val dateW = if (crossYear) CONTENT_WIDTH * 0.16f else CONTENT_WIDTH * 0.125f
-        val otherW = (CONTENT_WIDTH - dateW) / 7f
-        return FloatArray(8) { idx -> if (idx == 0) dateW else otherW }
+        val otherW = (CONTENT_WIDTH - dateW) / reportTablePeriods.size
+        return FloatArray(reportTablePeriods.size + 1) { idx -> if (idx == 0) dateW else otherW }
     }
 
     private fun buildRecordExtraText(item: ExportRecordItem): String {

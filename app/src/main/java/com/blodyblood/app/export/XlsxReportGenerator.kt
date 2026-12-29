@@ -1,6 +1,7 @@
 package com.blodyblood.app.export
 
 import com.blodyblood.app.data.model.GlucoseUnit
+import com.blodyblood.app.data.model.Period
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
@@ -101,8 +102,8 @@ object XlsxReportGenerator {
         addTextRow("报告周期", snapshot.dateRangeText, "含首尾共 ${snapshot.spanDays} 天，${snapshot.recordedDaysCount} 天有记录")
         addNumericRow("生成时间", toExcelDateTimeSerial(snapshot.generatedAtMillis, snapshot.zoneId), STYLE_DATETIME, "本机本地时间")
         addTextRow("血糖单位", snapshot.unit.symbol, "")
-        addTextRow("空腹目标", snapshot.fastingTargetText, "适用于空腹、午餐前、晚餐前、睡前、凌晨")
-        addTextRow("餐后目标", snapshot.postMealTargetText, "适用于早餐后、午餐后、晚餐后")
+        addTextRow("空腹目标", snapshot.fastingTargetText, "适用于空腹、睡前、凌晨及历史餐前记录")
+        addTextRow("餐后目标", snapshot.postMealTargetText, "适用于" + Period.postMealPeriods.joinToString("、") { it.timeLabel })
         addNumericRow("测量次数", snapshot.totalCount.toDouble(), STYLE_INT, "含全部时段")
         addNumericRow("平均血糖 (${snapshot.unit.symbol})", snapshot.displayAverageValue, glucoseStyle, snapshot.stabilityText)
 
@@ -126,7 +127,7 @@ object XlsxReportGenerator {
 
         snapshot.periodMeans.forEach { mean ->
             val label = when (mean.label) {
-                "餐后" -> "餐后均值（三餐后合计，${snapshot.unit.symbol}）"
+                "餐后" -> "餐后均值（含加餐，${snapshot.unit.symbol}）"
                 else -> "${mean.label}均值 (${snapshot.unit.symbol})"
             }
             if (mean.displayNumericValue != null && mean.status != null) {

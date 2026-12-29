@@ -410,7 +410,7 @@ object BackupCodec {
             throw BackupFormatException("${prefix}读数超出合法范围")
         }
         val periodRaw = requireString(obj, "period", "${prefix}时段缺失")
-        val period = Period.entries.firstOrNull { it.name == periodRaw }
+        val period = Period.fromId(periodRaw)
             ?: throw BackupFormatException("${prefix}时段无效")
         val measuredAt = requireLong(obj, "measuredAt", "${prefix}测量时间无效")
         if (measuredAt <= 0L) {
@@ -521,7 +521,7 @@ object BackupCodec {
         val period = if (periodRaw == null) {
             null
         } else {
-            Period.entries.firstOrNull { it.name == periodRaw }
+            Period.fromId(periodRaw)
                 ?: throw BackupFormatException("${prefix}测量时段无效")
         }
         return BackupReminderEntry(

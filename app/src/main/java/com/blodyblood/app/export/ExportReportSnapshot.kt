@@ -28,6 +28,9 @@ enum class ExportFormat(val label: String) {
     EXCEL("Excel"),
 }
 
+// 主表的七列和补充表按同一组 ID 划分，凌晨和旧版餐前记录不能遗漏。
+internal val reportTablePeriods = Period.presets.filterNot { it == Period.DAWN }
+
 enum class ExportPresetRange(val days: Int, val label: String) {
     DAYS_7(7, "7 天"),
     DAYS_14(14, "14 天"),
@@ -118,7 +121,7 @@ data class ExportReportSnapshot(
     val eHbA1cHint: String,
     val periodMeans: List<ExportPeriodMean>,
     val recordsAsc: List<ExportRecordItem>,
-    val dawnRecordsAsc: List<ExportRecordItem>,
+    val supplementalRecordsAsc: List<ExportRecordItem>,
     val fileName: String,
     val mimeType: String,
 ) {
@@ -262,7 +265,7 @@ fun buildExportSnapshot(
         Triple("空腹", setOf(Period.FASTING), settings.fastingLower to settings.fastingUpper),
         Triple(
             "餐后",
-            setOf(Period.AFTER_BREAKFAST, Period.AFTER_LUNCH, Period.AFTER_DINNER),
+            Period.postMealPeriods,
             settings.postMealLower to settings.postMealUpper,
         ),
         Triple("睡前", setOf(Period.BEDTIME), settings.fastingLower to settings.fastingUpper),
@@ -347,7 +350,7 @@ fun buildExportSnapshot(
     }
 
     val recordedDaysCount = recordItems.map { it.localDate }.distinct().size
-    val dawnRecordsAsc = recordItems.filter { it.period == Period.DAWN }
+    val supplementalRecordsAsc = recordItems.filterNot { it.period in reportTablePeriods }
 
     val startCompact = startDate.format(ExportDateFormats.FILE_COMPACT)
     val endCompact = endDate.format(ExportDateFormats.FILE_COMPACT)
@@ -410,7 +413,7 @@ fun buildExportSnapshot(
         eHbA1cHint = eHbA1cHint,
         periodMeans = periodMeans,
         recordsAsc = recordItems,
-        dawnRecordsAsc = dawnRecordsAsc,
+        supplementalRecordsAsc = supplementalRecordsAsc,
         fileName = fileName,
         mimeType = mimeType,
     )

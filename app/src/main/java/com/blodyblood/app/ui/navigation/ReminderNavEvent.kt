@@ -77,7 +77,7 @@ sealed interface ReminderNavEvent {
             return when (action) {
                 ReminderNotificationHelper.NAV_ADD_RECORD -> {
                     val period = intent.getStringExtra(ReminderNotificationHelper.EXTRA_PERIOD)
-                        ?.let { raw -> Period.entries.firstOrNull { it.name == raw } }
+                        ?.let { Period.fromId(it) }
                     val reminderId = intent.getLongExtra(ReminderNotificationHelper.EXTRA_REMINDER_ID, -1L)
                         .takeIf { it > 0L }
                     OpenAddRecord(

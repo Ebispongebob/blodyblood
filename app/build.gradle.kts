@@ -14,8 +14,8 @@ android {
         applicationId = "com.blodyblood.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.6.0"
+        versionCode = 10
+        versionName = "1.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -79,4 +79,6 @@ dependencies {
     implementation(libs.androidx.hilt.navigation.compose)
 
     testImplementation(libs.junit)
+    // 本地 JVM 测试需要真实的 org.json 实现，Android SDK 仅提供桩方法。
+    testImplementation(libs.json)
 }

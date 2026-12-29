@@ -1077,8 +1077,8 @@ private fun TargetInfoBottomSheet(
                 color = scheme.onSurfaceVariant,
             )
             HorizontalDivider(color = scheme.outlineVariant)
-            TargetInfoRow(label = "空腹 / 餐前 / 睡前 / 凌晨", range = state.fastingRangeWithUnit)
-            TargetInfoRow(label = "餐后（早/午/晚餐后）", range = state.postMealRangeWithUnit)
+            TargetInfoRow(label = "空腹 / 睡前 / 凌晨 / 历史餐前", range = state.fastingRangeWithUnit)
+            TargetInfoRow(label = "餐后（含下午和晚上加餐）", range = state.postMealRangeWithUnit)
             TargetInfoRow(
                 label = "偏低阈值",
                 range = "低于对应时段目标下限",

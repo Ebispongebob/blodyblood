@@ -333,7 +333,7 @@ internal fun buildPeriodAnalytics(
         Triple("空腹", setOf(Period.FASTING), settings.fastingLower to settings.fastingUpper),
         Triple(
             "餐后",
-            setOf(Period.AFTER_BREAKFAST, Period.AFTER_LUNCH, Period.AFTER_DINNER),
+            Period.postMealPeriods,
             settings.postMealLower to settings.postMealUpper,
         ),
         Triple("睡前", setOf(Period.BEDTIME), settings.fastingLower to settings.fastingUpper),

@@ -11,6 +11,7 @@ import com.blodyblood.app.data.model.ReminderType
 import com.blodyblood.app.data.model.RepeatMask
 import com.blodyblood.app.data.repository.MemberTargets
 import com.blodyblood.app.data.repository.UserSettings
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -180,6 +181,68 @@ class BackupMergePlannerTest {
         assertEquals(2, planAfterRestore.existingRecordsCount)
         assertEquals(0, planAfterRestore.newRecords.size)
         assertEquals(0, planAfterRestore.newReminders.size)
+    }
+
+    @Test
+    fun `新旧时段在备份 JSON 往返和恢复为记录与提醒实体后保持不变`() {
+        val periods = listOf(
+            Period.AFTERNOON_SNACK, Period.EVENING_SNACK, Period.BEFORE_LUNCH, Period.BEFORE_DINNER,
+        )
+        // 固定备份格式中的标识，避免编解码同时改名后往返仍通过。
+        val ids = listOf("AFTERNOON_SNACK", "EVENING_SNACK", "BEFORE_LUNCH", "BEFORE_DINNER")
+        val ts = 1_700_000_100_000L
+        for (version in listOf(BackupPayload.PAYLOAD_VERSION_V1, BackupPayload.PAYLOAD_VERSION_V2)) {
+            val legacy = version == BackupPayload.PAYLOAD_VERSION_V1
+            val owner = if (legacy) null else "我"
+            val payload = BackupPayload(
+                version = version,
+                createdAt = ts,
+                unit = GlucoseUnit.MMOL,
+                legacySettings = if (legacy) UserSettings() else null,
+                members = if (owner == null) emptyList() else listOf(backupMember(owner)),
+                records = periods.map { backupRecord(owner, 6.1, ts).copy(period = it) },
+                reminders = periods.map { backupReminder(owner, "测糖").copy(period = it) },
+            )
+
+            val encoded = BackupCodec.encode(payload)
+            val json = JSONObject(encoded.toString(Charsets.UTF_8))
+            for (key in listOf("records", "reminders")) {
+                val entries = json.getJSONArray(key)
+                val actualIds = List(entries.length()) { entries.getJSONObject(it).getString("period") }
+                assertEquals("v$version $key", ids, actualIds)
+            }
+
+            val decoded = BackupCodec.decodeAndValidate(encoded)
+            assertEquals(payload, decoded)
+            assertEquals(periods, decoded.records.map { it.toNewEntity(memberId = 1L).period })
+            assertEquals(periods, decoded.reminders.map { it.toDisabledNewEntity(memberId = 1L).period })
+        }
+    }
+
+    @Test
+    fun `同名提醒和同值同时测量的加餐与旧餐前记录按时段区分`() {
+        val me = member(1L, "我")
+        val ts = 1_700_000_100_000L
+        val periods = listOf(Period.AFTERNOON_SNACK, Period.EVENING_SNACK, Period.BEFORE_DINNER)
+        val payload = BackupPayload(
+            version = BackupPayload.PAYLOAD_VERSION_V2,
+            createdAt = ts,
+            unit = GlucoseUnit.MMOL,
+            members = listOf(backupMember("我")),
+            records = periods.map { backupRecord("我", 6.1, ts).copy(period = it) },
+            reminders = periods.map { backupReminder("我", "测糖").copy(period = it) },
+        )
+        val plan = BackupMergePlanner.computePlan(
+            payload = payload,
+            localMembers = listOf(me),
+            activeMember = me,
+            // 本地只匹配末项，忽略时段就会错误地去掉首项。
+            localRecords = listOf(payload.records.last().toNewEntity(me.id)),
+            localReminders = listOf(payload.reminders.last().toDisabledNewEntity(me.id)),
+        )
+        val expected = listOf(Period.AFTERNOON_SNACK, Period.EVENING_SNACK)
+        assertEquals(expected, plan.newRecords.map { it.period })
+        assertEquals(expected, plan.newReminders.map { it.period })
     }
 
     @Test

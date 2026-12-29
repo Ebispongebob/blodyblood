@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,8 +56,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -72,7 +69,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.blodyblood.app.R
 import com.blodyblood.app.data.model.GlucoseUnit
 import com.blodyblood.app.ui.components.BlodyCard
 import com.blodyblood.app.ui.members.MemberAvatarCircle
@@ -447,16 +443,6 @@ fun ProfileScreen(
                     color = palette.secondary,
                 )
             }
-
-            Image(
-                painter = painterResource(R.drawable.brand_logo),
-                contentDescription = stringResource(R.string.app_name),
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .size(width = 152.dp, height = 182.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White),
-            )
         }
     }
 }

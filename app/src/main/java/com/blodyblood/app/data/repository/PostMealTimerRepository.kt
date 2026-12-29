@@ -24,6 +24,7 @@ import javax.inject.Singleton
 
 const val POST_MEAL_DURATION_MILLIS: Long = 2L * 60L * 60L * 1000L
 
+// 计时器只针对三餐，区别于统计和目标判定中包含加餐的餐后时段。
 val POST_MEAL_PERIODS: List<Period> = listOf(
     Period.AFTER_BREAKFAST,
     Period.AFTER_LUNCH,

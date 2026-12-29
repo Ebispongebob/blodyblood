@@ -451,7 +451,7 @@ fun ReminderEditorScreen(
                                     expanded = showPeriodMenu,
                                     onDismissRequest = { showPeriodMenu = false },
                                 ) {
-                                    Period.entries.forEach { period ->
+                                    Period.optionsFor(state.initialPeriod).forEach { period ->
                                         DropdownMenuItem(
                                             text = { Text(period.timeLabel) },
                                             onClick = {

@@ -882,7 +882,7 @@ private fun PeriodComparisonCard(
 
         Spacer(Modifier.height(14.dp))
         Text(
-            text = "餐后含三餐后记录。午餐前、晚餐前和凌晨仅计入周期统计。",
+            text = "餐后包含三餐后和两次加餐时段。凌晨及历史餐前记录仅计入周期统计。",
             style = MaterialTheme.typography.labelMedium.copy(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Normal,

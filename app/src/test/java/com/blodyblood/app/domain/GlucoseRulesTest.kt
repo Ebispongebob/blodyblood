@@ -42,19 +42,40 @@ class GlucoseRulesTest {
     }
 
     @Test
-    fun `八个时段的中文名与目标类型`() {
-        assertEquals(Period.FASTING, Period.valueOf("FASTING"))
+    fun `八个预设时段的顺序和目标类型`() {
+        assertEquals(
+            listOf("空腹", "早餐后", "午餐后", "下午加餐", "晚餐后", "晚上加餐", "睡前", "凌晨"),
+            Period.presets.map { it.timeLabel },
+        )
         assertEquals(TargetType.FASTING, Period.FASTING.targetType)
         assertEquals(TargetType.POST_MEAL, Period.AFTER_BREAKFAST.targetType)
-        assertEquals(TargetType.FASTING, Period.BEFORE_LUNCH.targetType)
         assertEquals(TargetType.POST_MEAL, Period.AFTER_LUNCH.targetType)
-        assertEquals(TargetType.FASTING, Period.BEFORE_DINNER.targetType)
+        assertEquals(TargetType.POST_MEAL, Period.AFTERNOON_SNACK.targetType)
         assertEquals(TargetType.POST_MEAL, Period.AFTER_DINNER.targetType)
+        assertEquals(TargetType.POST_MEAL, Period.EVENING_SNACK.targetType)
         assertEquals(TargetType.FASTING, Period.BEDTIME.targetType)
         assertEquals(TargetType.FASTING, Period.DAWN.targetType)
-        assertEquals(8, Period.entries.size)
-        val labels = Period.entries.map { it.timeLabel }
-        assertEquals(listOf("空腹", "早餐后", "午餐前", "午餐后", "晚餐前", "晚餐后", "睡前", "凌晨"), labels)
+    }
+
+    @Test
+    fun `时段以稳定名称而非显示文案或位置持久化且仅编辑时保留原餐前选项`() {
+        assertEquals(
+            listOf("FASTING", "AFTER_BREAKFAST", "AFTER_LUNCH", "AFTERNOON_SNACK",
+                "AFTER_DINNER", "EVENING_SNACK", "BEDTIME", "DAWN"),
+            Period.presets.map { it.name },
+        )
+        Period.entries.forEach { period ->
+            assertEquals(period, Period.fromId(period.name))
+            assertEquals(null, Period.fromId(period.timeLabel))
+        }
+        assertEquals(Period.presets, Period.optionsFor(null))
+        assertEquals(Period.presets, Period.optionsFor(Period.AFTERNOON_SNACK))
+        val legacy = listOf(Period.valueOf("BEFORE_LUNCH"), Period.valueOf("BEFORE_DINNER"))
+        assertEquals(listOf("午餐前", "晚餐前"), legacy.map { it.timeLabel })
+        legacy.forEach { original ->
+            assertEquals(TargetType.FASTING, original.targetType)
+            assertEquals(Period.presets + original, Period.optionsFor(original))
+        }
     }
 
     @Test
@@ -64,17 +85,18 @@ class GlucoseRulesTest {
         assertEquals(Period.FASTING, preselectPeriod(5, 0))
         assertEquals(Period.FASTING, preselectPeriod(8, 29))
         assertEquals(Period.AFTER_BREAKFAST, preselectPeriod(8, 30))
-        assertEquals(Period.AFTER_BREAKFAST, preselectPeriod(10, 59))
-        assertEquals(Period.BEFORE_LUNCH, preselectPeriod(11, 0))
-        assertEquals(Period.BEFORE_LUNCH, preselectPeriod(12, 29))
-        assertEquals(Period.AFTER_LUNCH, preselectPeriod(12, 30))
-        assertEquals(Period.AFTER_LUNCH, preselectPeriod(15, 59))
-        assertEquals(Period.BEFORE_DINNER, preselectPeriod(16, 0))
-        assertEquals(Period.BEFORE_DINNER, preselectPeriod(18, 29))
+        assertEquals(Period.AFTER_BREAKFAST, preselectPeriod(11, 59))
+        assertEquals(Period.AFTER_LUNCH, preselectPeriod(12, 0))
+        assertEquals(Period.AFTER_LUNCH, preselectPeriod(14, 59))
+        assertEquals(Period.AFTERNOON_SNACK, preselectPeriod(15, 0))
+        assertEquals(Period.AFTERNOON_SNACK, preselectPeriod(18, 29))
         assertEquals(Period.AFTER_DINNER, preselectPeriod(18, 30))
-        assertEquals(Period.AFTER_DINNER, preselectPeriod(20, 59))
-        assertEquals(Period.BEDTIME, preselectPeriod(21, 0))
+        assertEquals(Period.AFTER_DINNER, preselectPeriod(20, 29))
+        assertEquals(Period.EVENING_SNACK, preselectPeriod(20, 30))
+        assertEquals(Period.EVENING_SNACK, preselectPeriod(21, 59))
+        assertEquals(Period.BEDTIME, preselectPeriod(22, 0))
         assertEquals(Period.BEDTIME, preselectPeriod(23, 59))
+        assertEquals(Period.presets.toSet(), (0 until 1440).map { preselectPeriod(it / 60, it % 60) }.toSet())
     }
 
     @Test

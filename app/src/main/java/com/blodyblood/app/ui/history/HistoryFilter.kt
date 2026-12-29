@@ -15,7 +15,7 @@ enum class HistoryQuickFilter(val label: String) {
     HIGH("偏高"),
     LOW("偏低"),
     FASTING("空腹"),
-    POST_MEAL("餐后"),
+    POST_MEAL("餐后（含加餐）"),
     WITH_NOTE("含备注"),
     CHEAT_MEAL("放纵餐"),
 }
@@ -192,9 +192,7 @@ fun matchesHistoryFilters(
         HistoryQuickFilter.HIGH -> item.status == GlucoseStatus.HIGH || item.status == GlucoseStatus.CRITICAL
         HistoryQuickFilter.LOW -> item.status == GlucoseStatus.LOW
         HistoryQuickFilter.FASTING -> item.period == Period.FASTING
-        HistoryQuickFilter.POST_MEAL -> item.period == Period.AFTER_BREAKFAST ||
-            item.period == Period.AFTER_LUNCH ||
-            item.period == Period.AFTER_DINNER
+        HistoryQuickFilter.POST_MEAL -> item.period in Period.postMealPeriods
         HistoryQuickFilter.CHEAT_MEAL -> item.mealTag == MealTag.CHEAT_MEAL
         HistoryQuickFilter.WITH_NOTE -> item.trimmedNote.isNotEmpty()
     }

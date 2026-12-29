@@ -49,9 +49,11 @@ import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Cookie
 import androidx.compose.material.icons.outlined.DinnerDining
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FreeBreakfast
+import androidx.compose.material.icons.outlined.LocalCafe
 import androidx.compose.material.icons.outlined.LunchDining
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.NightsStay
@@ -230,6 +232,7 @@ fun AddRecordScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         PeriodSection(
+                            periods = Period.optionsFor(state.initialPeriod),
                             selected = state.period,
                             enabled = state.isInteractive,
                             palette = palette,
@@ -293,6 +296,7 @@ fun AddRecordScreen(
 
 @Composable
 private fun PeriodSection(
+    periods: List<Period>,
     selected: Period,
     enabled: Boolean,
     palette: MorningLakePalette,
@@ -322,8 +326,8 @@ private fun PeriodSection(
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
         )
-        val maxSelectedPillWidth = remember(selectedLabelStyle, density) {
-            val maxTextPx = Period.entries.maxOf { period ->
+        val maxSelectedPillWidth = remember(periods, selectedLabelStyle, density) {
+            val maxTextPx = periods.maxOf { period ->
                 textMeasurer.measure(
                     text = period.timeLabel,
                     style = selectedLabelStyle,
@@ -340,7 +344,7 @@ private fun PeriodSection(
             val columns = if (fourColCellWidth >= maxSelectedPillWidth) 4 else 2
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Period.entries.chunked(columns).forEach { rowPeriods ->
+                periods.chunked(columns).forEach { rowPeriods ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(spacing),
@@ -368,8 +372,10 @@ private val Period.iconVector: ImageVector
         Period.AFTER_BREAKFAST -> Icons.Outlined.FreeBreakfast
         Period.BEFORE_LUNCH -> Icons.Outlined.WbSunny
         Period.AFTER_LUNCH -> Icons.Outlined.LunchDining
+        Period.AFTERNOON_SNACK -> Icons.Outlined.LocalCafe
         Period.BEFORE_DINNER -> Icons.Outlined.Restaurant
         Period.AFTER_DINNER -> Icons.Outlined.DinnerDining
+        Period.EVENING_SNACK -> Icons.Outlined.Cookie
         Period.BEDTIME -> Icons.Outlined.Bedtime
         Period.DAWN -> Icons.Outlined.NightsStay
     }
